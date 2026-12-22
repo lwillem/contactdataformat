@@ -337,7 +337,8 @@ rule_r12 <- function(ctx) {
     out[[1]] <- finding(
       "R12", file = file, column = "sday_id", n_fail = length(bad),
       n_total = length(x), rows = bad,
-      message = paste0("Not a valid calendar date in YYYYMMDD format (eight digits, no separators): ",
+      message = paste0("Not a valid calendar date in YYYYMMDD format ",
+                       "(eight digits, no separators): ",
                        show_values(x[bad]), ".")
     )
   }

@@ -431,12 +431,13 @@ extra_column_findings <- function(ctx, id, extra, file) {
       identical(f$kind, "extra") && identical(f$common, id)
     }, schema$files))[1]
   n_total <- length(own)
-  out <- list()
+  found <- new.env()
+  found$out <- list()
   add <- function(variant, columns, message) {
     if (length(columns) == 0) {
       return(invisible())
     }
-    out[[length(out) + 1]] <<- finding(
+    found$out[[length(found$out) + 1]] <- finding(
       "R05", variant = variant, file = file, n_fail = length(columns),
       n_total = n_total, message = message
     )
@@ -492,7 +493,7 @@ extra_column_findings <- function(ctx, id, extra, file) {
     "Column(s) not in the common file specification: ",
     collapse_names(rest), ". ", where
   ))
-  out
+  found$out
 }
 
 # Names in `candidates` that look like a misspelling of `name`: equal after

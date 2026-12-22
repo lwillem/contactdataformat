@@ -150,8 +150,12 @@ zenodo_from_parsed <- function(p) {
       kind = "record",
       title = first_text(m$title),
       creators = vapply(creators, function(cr) as.character(cr$name %||% NA), character(1)),
-      affiliation = vapply(creators, function(cr) !is.null(cr$affiliation) && nzchar(cr$affiliation), logical(1)),
-      orcid = vapply(creators, function(cr) !is.null(cr$orcid) && nzchar(cr$orcid), logical(1)),
+      affiliation = vapply(creators, function(cr) {
+        !is.null(cr$affiliation) && nzchar(cr$affiliation)
+      }, logical(1)),
+      orcid = vapply(creators, function(cr) {
+        !is.null(cr$orcid) && nzchar(cr$orcid)
+      }, logical(1)),
       year = suppressWarnings(as.integer(substr(first_text(m$publication_date), 1, 4))),
       version = first_text(m$version),
       doi = first_text(p$doi %||% m$doi),
@@ -186,9 +190,10 @@ rule_r36 <- function(ctx) {
     return(NULL)
   }
   file <- z[["file"]] %||% if (identical(z$kind, "record")) "Zenodo record" else NA_character_
-  out <- list()
+  found <- new.env()
+  found$out <- list()
   add <- function(variant, message, column = NA_character_) {
-    out[[length(out) + 1]] <<- finding("R36", variant = variant, file = file,
+    found$out[[length(found$out) + 1]] <- finding("R36", variant = variant, file = file,
                                        column = column, message = message)
   }
   record <- identical(z$kind, "record")
@@ -304,5 +309,5 @@ rule_r36 <- function(ctx) {
                                 "for the creators."), "creators")
     }
   }
-  bind_findings(out)
+  bind_findings(found$out)
 }

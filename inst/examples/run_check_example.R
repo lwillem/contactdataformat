@@ -18,7 +18,7 @@ if (!requireNamespace("contactdataformat", quietly = TRUE)) {
   pak::pak("lwillem/contactdataformat")
 }
 # To update to the latest version, run once:
-# pak::pak("lwillem/contactdataformat", upgrade = TRUE)
+# pak::pak("lwillem/contactdataformat", upgrade = TRUE) # nolint
 
 library(contactdataformat)
 
@@ -38,5 +38,5 @@ run$summary                      # one row per dataset: status, errors, warnings
 run$output_dir                   # where the reports (.csv and .md) were written
 
 # The full report of one dataset (replace the name by one in run$summary$dataset)
-# run$reports[["NAME_2025_COUNTRY"]]
-# subset(as.data.frame(run$reports[["NAME_2025_COUNTRY"]]), severity == "error")
+# run$reports[["NAME_2025_COUNTRY"]] # nolint
+# subset(as.data.frame(run$reports[["NAME_2025_COUNTRY"]]), severity == "error") # nolint

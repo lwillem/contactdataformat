@@ -42,13 +42,14 @@ other_date_format <- function(x) {
 free_column_findings <- function(ctx) {
   booleans <- unlist(ctx$schema$types$boolean$values)
   age_name <- "^(part_age|cnt_age|hh_age)(_exact|_est_min|_est_max|_min|_max|_[0-9]+)?$"
-  out <- list()
+  found <- new.env()
+  found$out <- list()
   for (item in free_columns(ctx)) {
     x <- item$x
     class <- declared_class(ctx, item$id, item$column)
     report <- function(variant, bad, message) {
       if (length(bad) == 0) return(invisible())
-      out[[length(out) + 1]] <<- finding(
+      found$out[[length(found$out) + 1]] <- finding(
         "R08", variant = variant, file = file_label(ctx, item$id),
         column = item$column, n_fail = length(bad), n_total = length(x),
         rows = bad, message = message
@@ -69,7 +70,7 @@ free_column_findings <- function(ctx) {
     report("extra_date", which(other_date_format(x)),
            "Dates must be written as YYYYMMDD.")
   }
-  bind_findings(out)
+  bind_findings(found$out)
 }
 
 # R14: every code of a column documented as `code` is explained. Columns whose
@@ -125,8 +126,9 @@ dictionary_text <- function(ctx) {
 # files of the dataset, and the statements the guideline asks for
 dictionary_content_findings <- function(ctx, file) {
   data <- ctx$dictionary$data
-  out <- list()
-  add <- function(...) out[[length(out) + 1]] <<- finding("R15", ...)
+  found <- new.env()
+  found$out <- list()
+  add <- function(...) found$out[[length(found$out) + 1]] <- finding("R15", ...)
 
   unordered <- character()
   for (id in names(ctx$tables)) {
@@ -181,15 +183,16 @@ dictionary_content_findings <- function(ctx, file) {
       }
     }
   }
-  c(out, dictionary_statement_findings(ctx, file))
+  c(found$out, dictionary_statement_findings(ctx, file))
 }
 
 dictionary_statement_findings <- function(ctx, file) {
   data <- ctx$dictionary$data
   text <- dictionary_text(ctx)
-  out <- list()
+  found <- new.env()
+  found$out <- list()
   add <- function(variant, message) {
-    out[[length(out) + 1]] <<- finding("R15", variant = variant, file = file,
+    found$out[[length(found$out) + 1]] <- finding("R15", variant = variant, file = file,
                                        message = message)
   }
 
@@ -234,7 +237,7 @@ dictionary_statement_findings <- function(ctx, file) {
       ))
     }
   }
-  out
+  found$out
 }
 
 # `NAMETAG_dictionary*.csv`: a CSV dictionary must not be published

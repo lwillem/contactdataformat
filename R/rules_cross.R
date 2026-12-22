@@ -99,7 +99,7 @@ rule_r15 <- function(ctx) {
                          paste0("`", phantom, "`", hints, collapse = ", "),
                          ".", if (any(nzchar(hints))) {
                            " Variable names must match the CSV header exactly."
-                         } else "")
+                         })
       )
     }
     for (spec in schema_columns(schema, id)) {

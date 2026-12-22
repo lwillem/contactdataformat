@@ -94,3 +94,35 @@ redocument <- function(tables) {
 printed <- function(x) {
   paste(cli::cli_fmt(print(x)), collapse = "\n")
 }
+
+# Location tables (guideline sec. 3)
+location <- function(tables) {
+  data.frame(part_id = tables$participant$part_id, part_region = "BE-VLG",
+             part_province = "BE-VAN", stringsAsFactors = FALSE)
+}
+
+with_location <- function(tables, loc) {
+  tables$participant_location <- loc
+  redocument(tables)
+}
+
+check_with_location <- function(tables, loc, redoc = TRUE) {
+  tables$participant_location <- loc
+  if (redoc) tables <- redocument(tables)
+  check_tables(tables$participant, tables$contact, tables$hh, tables$sday,
+               participant_extra = tables$participant_extra,
+               contact_extra = tables$contact_extra,
+               participant_location = loc, dictionary = tables$dictionary,
+               quiet = TRUE)
+}
+
+# Two dataset folders in one root, for run_check()
+write_two_datasets <- function(env = parent.frame()) {
+  root <- withr::local_tempdir(.local_envir = env)
+  for (tag in c("AAA_2020_BELGIUM", "BBB_2021_FRANCE")) {
+    dir.create(file.path(root, tag))
+    tables <- valid_survey(10)
+    write_survey(tables, file.path(root, tag), tag)
+  }
+  root
+}

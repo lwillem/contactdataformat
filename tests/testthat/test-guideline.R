@@ -1,25 +1,5 @@
 # Requirements of guideline version 2.0
 
-location <- function(tables) {
-  data.frame(part_id = tables$participant$part_id, part_region = "BE-VLG",
-             part_province = "BE-VAN", stringsAsFactors = FALSE)
-}
-
-with_location <- function(tables, loc) {
-  tables$participant_location <- loc
-  redocument(tables)
-}
-
-check_with_location <- function(tables, loc, redoc = TRUE) {
-  tables$participant_location <- loc
-  if (redoc) tables <- redocument(tables)
-  check_tables(tables$participant, tables$contact, tables$hh, tables$sday,
-               participant_extra = tables$participant_extra,
-               contact_extra = tables$contact_extra,
-               participant_location = loc, dictionary = tables$dictionary,
-               quiet = TRUE)
-}
-
 test_that("location information: separate file or participant_extra", {
   tables <- valid_survey()
   dir <- survey_dir(with_location(tables, location(tables)))

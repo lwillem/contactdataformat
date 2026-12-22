@@ -4,17 +4,20 @@
 \alias{write_survey}
 \title{Write a dataset to a folder in the SOCRATES file layout}
 \usage{
-write_survey(tables, path, nametag)
+write_survey(tables, path, nametag, dictionary_format = c("xlsx", "csv"))
 }
 \arguments{
 \item{tables}{A list as returned by \code{\link[=example_survey]{example_survey()}} (or built the same
 way): \code{participant}, \code{contact}, \code{hh}, \code{sday}, optionally
-\code{participant_extra}, \code{contact_extra}, \code{hh_extra}, \code{dictionary}
-(written as a long-format CSV).}
+\code{participant_extra}, \code{contact_extra}, \code{hh_extra}, \code{participant_location},
+\code{dictionary}.}
 
 \item{path}{Existing folder to write into.}
 
 \item{nametag}{NAMETAG used as file name prefix.}
+
+\item{dictionary_format}{\code{"xlsx"} (the published form, needs openxlsx) or
+\code{"csv"}.}
 }
 \value{
 The written file paths, invisibly.

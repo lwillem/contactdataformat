@@ -11,3 +11,4 @@
 ^cran-comments\.md$
 ^R/scratch\.R$
 ^dev$
+^CLAUDE\.md$

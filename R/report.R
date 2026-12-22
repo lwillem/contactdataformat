@@ -49,6 +49,7 @@ new_socrates_report <- function(findings, ctx, run_ids, skipped, planned,
     timestamp = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"),
     nametag = ctx$nametag,
     source = ctx$source,
+    existing = isTRUE(ctx$existing),
     folder_checksum = folder_checksum(ctx),
     rules_run = run_ids,
     rules_skipped = skipped,
@@ -103,6 +104,9 @@ print.socrates_report <- function(x, ...) {
     "NAMETAG {.val {tag}}, guideline {meta$guideline_version} ",
     "({meta$guideline_status}), contactdataformat {meta$package_version}"
   )
+  if (isTRUE(meta$existing)) {
+    cli::cli_text("Rules for existing datasets: most errors are warnings.")
+  }
   n <- x$counts
   cli::cli_text(
     "{n[['error']]} error(s), {n[['warning']]} warning(s), ",

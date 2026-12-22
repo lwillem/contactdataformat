@@ -1,14 +1,3 @@
-write_two_datasets <- function(env = parent.frame()) {
-  root <- withr::local_tempdir(.local_envir = env)
-  for (tag in c("AAA_2020_BELGIUM", "BBB_2021_FRANCE")) {
-    dir.create(file.path(root, tag))
-    tables <- valid_survey(10)
-    write_survey(tables, file.path(root, tag), tag)
-    dictionary_to_xlsx(file.path(root, tag), tables$dictionary, tag)
-  }
-  root
-}
-
 test_that("run_check checks every dataset sub-folder and writes the reports", {
   root <- write_two_datasets()
   run <- run_check(root)

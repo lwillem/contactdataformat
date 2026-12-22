@@ -43,6 +43,11 @@ build_example_survey <- function(n_participants, with_holiday = FALSE) {
   location <- c("cnt_home", "cnt_work", "cnt_school", "cnt_transport",
                 "cnt_leisure", "cnt_otherplace")
   chosen <- sample(location, n, replace = TRUE)
+  # children have no work contacts (rule R48)
+  child_age <- age[match(contact_part, part_id)]
+  child_age[use_interval[match(contact_part, part_id)]] <- NA
+  chosen[chosen == "cnt_work" & !is.na(child_age) & child_age < 16] <-
+    "cnt_leisure"
   contact <- data.frame(
     part_id = contact_part,
     cnt_id = sprintf("C%05d", seq_len(n)),
@@ -112,7 +117,9 @@ build_example_survey <- function(n_participants, with_holiday = FALSE) {
 
 example_dictionary <- function(tables) {
   schema <- read_schema("latest")
+  gender <- "F = female; M = male; O = other"
   codes <- c(
+    part_gender = gender, cnt_gender = gender,
     frequency_multi = "1 = (almost) daily; 2 = weekly; 3 = monthly; 4 = less often; 5 = first time",
     duration_multi = "1 = <5 min; 2 = 5-15 min; 3 = 15-60 min; 4 = 1-4 h; 5 = >=4 h"
   )
@@ -126,16 +133,7 @@ example_dictionary <- function(tables) {
         specs[[i]]$description %||% paste("Survey-specific variable", columns[i])
       }, character(1)),
       type = vapply(seq_along(columns), function(i) {
-        type <- specs[[i]]$type
-        if (is.null(type) || type == "id") {
-          "string"
-        } else if (type == "count_or_category") {
-          "integer"
-        } else if (type == "date_yyyymmdd") {
-          "date"
-        } else {
-          type
-        }
+        dictionary_type(specs[[i]]$type)
       }, character(1)),
       values = ifelse(columns %in% names(codes), codes[columns], NA_character_),
       stringsAsFactors = FALSE
@@ -146,21 +144,59 @@ example_dictionary <- function(tables) {
   out
 }
 
+# The dictionary type (guideline sec. 1) of a schema type
+dictionary_type <- function(type) {
+  if (is.null(type)) {
+    return("string")
+  }
+  switch(type, id = , date_yyyymmdd = "string",
+         count_or_category = "integer", type)
+}
+
+# One sheet per data file, header `variable | description | type | values`.
+# Without openxlsx a long-format CSV is written, which is for local use only.
+write_dictionary <- function(dictionary, path, nametag, format) {
+  if (format == "xlsx" && !requireNamespace("openxlsx", quietly = TRUE)) {
+    cli::cli_alert_warning(paste(
+      "Package openxlsx is not installed: the dictionary is written as CSV.",
+      "Convert it to .xlsx before publication."
+    ))
+    format <- "csv"
+  }
+  file <- file.path(path, paste0(nametag, "_dictionary.", format))
+  if (format == "csv") {
+    write_csv_utf8(dictionary, file)
+    return(file)
+  }
+  workbook <- openxlsx::createWorkbook()
+  for (id in unique(dictionary$file)) {
+    openxlsx::addWorksheet(workbook, id)
+    openxlsx::writeData(workbook, id, dictionary[dictionary$file == id,
+                                                 names(dictionary) != "file"])
+  }
+  openxlsx::saveWorkbook(workbook, file, overwrite = TRUE)
+  file
+}
+
 #' Write a dataset to a folder in the SOCRATES file layout
 #'
 #' @param tables A list as returned by [example_survey()] (or built the same
 #'   way): `participant`, `contact`, `hh`, `sday`, optionally
-#'   `participant_extra`, `contact_extra`, `hh_extra`, `dictionary`
-#'   (written as a long-format CSV).
+#'   `participant_extra`, `contact_extra`, `hh_extra`, `participant_location`,
+#'   `dictionary`.
 #' @param path Existing folder to write into.
 #' @param nametag NAMETAG used as file name prefix.
+#' @param dictionary_format `"xlsx"` (the published form, needs openxlsx) or
+#'   `"csv"`.
 #' @return The written file paths, invisibly.
 #' @export
 #' @examples
 #' dir <- withr::local_tempdir()
 #' write_survey(example_survey(), dir, nametag = "DOE_2012_BELGIUM")
 #' list.files(dir)
-write_survey <- function(tables, path, nametag) {
+write_survey <- function(tables, path, nametag,
+                         dictionary_format = c("xlsx", "csv")) {
+  dictionary_format <- match.arg(dictionary_format)
   if (!dir.exists(path)) {
     cli::cli_abort("{.arg path} must be an existing folder.")
   }
@@ -168,7 +204,8 @@ write_survey <- function(tables, path, nametag) {
   map <- c(participant = "participant_common", contact = "contact_common",
            hh = "hh_common", sday = "sday",
            participant_extra = "participant_extra",
-           contact_extra = "contact_extra", hh_extra = "hh_extra")
+           contact_extra = "contact_extra", hh_extra = "hh_extra",
+           participant_location = "participant_location")
   written <- character()
   for (name in intersect(names(map), names(tables))) {
     file <- file.path(path, paste0(nametag, "_", schema$files[[map[[name]]]]$suffix))
@@ -176,9 +213,8 @@ write_survey <- function(tables, path, nametag) {
     written <- c(written, file)
   }
   if (!is.null(tables$dictionary)) {
-    file <- file.path(path, paste0(nametag, "_dictionary.csv"))
-    write_csv_utf8(tables$dictionary, file)
-    written <- c(written, file)
+    written <- c(written, write_dictionary(tables$dictionary, path, nametag,
+                                           dictionary_format))
   }
   invisible(written)
 }
@@ -186,8 +222,8 @@ write_survey <- function(tables, path, nametag) {
 #' Create an empty submission skeleton
 #'
 #' Writes the required common files with the correct header and no rows, plus
-#' a long-format dictionary skeleton pre-filled with the common variables and
-#' their descriptions. Fill the files, then run [check_contact_data()].
+#' a dictionary (`.xlsx`) pre-filled with the common variables and their
+#' descriptions. Fill the files, then run [check_contact_data()].
 #'
 #' @param path Existing folder to write into.
 #' @param nametag NAMETAG used as file name prefix.
@@ -218,10 +254,10 @@ use_template <- function(path, nametag, schema = "latest") {
     dictionary[[id]] <- data.frame(
       file = id, variable = columns,
       description = purrr::map_chr(specs, function(s) s$description %||% ""),
-      type = purrr::map_chr(specs, "type"),
+      type = purrr::map_chr(specs, function(s) dictionary_type(s$type)),
       values = purrr::map_chr(specs, function(s) {
         if (!is.null(s$enum)) {
-          paste(unlist(s$enum), collapse = "; ")
+          "F = female; M = male; O = other"
         } else if (identical(s$type, "boolean")) {
           "TRUE; FALSE"
         } else {
@@ -231,12 +267,23 @@ use_template <- function(path, nametag, schema = "latest") {
       stringsAsFactors = FALSE
     )
   }
-  file <- file.path(path, paste0(nametag, "_dictionary.csv"))
-  write_csv_utf8(do.call(rbind, dictionary), file)
-  invisible(c(written, file))
+  invisible(c(written, write_dictionary(do.call(rbind, dictionary), path,
+                                        nametag, "xlsx")))
 }
 
 # data.table::fwrite always writes UTF-8, independent of the session locale
 write_csv_utf8 <- function(x, file) {
-  data.table::fwrite(x, file, na = "NA", quote = TRUE, row.names = FALSE)
+  # quote only values that need it (guideline sec. 2.4); fwrite() quotes all
+  # text when missing values are written as `NA`
+  quote_needed <- function(v) {
+    needed <- !is.na(v) & grepl("[\",\r\n]", v)
+    v[needed] <- paste0("\"", gsub("\"", "\"\"", v[needed]), "\"")
+    v
+  }
+  x <- as.data.frame(x, stringsAsFactors = FALSE)
+  text <- vapply(x, function(col) is.character(col) || is.factor(col),
+                 logical(1))
+  x[text] <- lapply(x[text], function(col) quote_needed(as.character(col)))
+  names(x) <- quote_needed(names(x))
+  data.table::fwrite(x, file, na = "NA", quote = FALSE, row.names = FALSE)
 }

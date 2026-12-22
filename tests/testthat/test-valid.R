@@ -71,7 +71,7 @@ test_that("use_template writes a skeleton with the required headers", {
   files <- use_template(dir, "DOE_2012_BELGIUM")
   expect_true(all(file.exists(files)))
   header <- readLines(file.path(dir, "DOE_2012_BELGIUM_contact_common.csv"))
-  expect_match(header, "^\"part_id\",\"cnt_id\"")
+  expect_match(header, "^part_id,cnt_id")
   report <- check_contact_data(dir, quiet = TRUE)
   # an empty skeleton is not a valid dataset: no data rows
   expect_hit(report, "R04")

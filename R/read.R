@@ -3,7 +3,9 @@
 #' Reads all files of a dataset folder as text (every column is a character
 #' vector, the string `NA` is the only missing-value token) and records
 #' format problems (encoding, delimiter, blank cells) for the format rules.
-#' Nothing is modified on disk.
+#' Nothing is modified on disk. When the folder holds the participant and
+#' contact files of more than one NAMETAG, the other sets are read as well
+#' (element `groups`) and checked separately.
 #'
 #' @param path Folder with the dataset files.
 #' @param nametag NAMETAG used as file name prefix. Inferred from the file
@@ -28,6 +30,15 @@ read_socrates <- function(path, nametag = NULL, schema = "latest") {
   # Office lock files (`~$name.xlsx`) exist only while the file is open
   all_files <- all_files[!startsWith(all_files, "~$")]
 
+  ctx <- read_files(path, all_files, nametag, schema)
+  if (is.null(nametag)) {
+    ctx <- split_prefixes(ctx)
+  }
+  ctx
+}
+
+# Read the given files of a folder as one dataset
+read_files <- function(path, all_files, nametag, schema) {
   known <- known_suffixes(schema)
   inferred <- infer_nametags(all_files, known)
   tag <- nametag %||% (if (length(inferred) > 0) names(inferred)[1] else NA)
@@ -38,10 +49,12 @@ read_socrates <- function(path, nametag = NULL, schema = "latest") {
   tables <- list()
   file_info <- list()
   for (id in ids) {
-    expected <- paste0(tag, "_", schema$files[[id]]$suffix)
-    if (!is.na(tag) && expected %in% all_files) {
-      file_names[[id]] <- expected
-      parsed <- read_csv_text(file.path(path, expected))
+    spec <- schema$files[[id]]
+    wanted <- paste0(tag, "_", c(spec$suffix, unlist(spec$file_aliases)))
+    hit <- wanted[wanted %in% all_files]
+    if (!is.na(tag) && length(hit) > 0) {
+      file_names[[id]] <- hit[1]
+      parsed <- read_csv_text(file.path(path, hit[1]))
       file_info[[id]] <- parsed$info
       tables[id] <- list(parsed$data)
     }
@@ -55,6 +68,7 @@ read_socrates <- function(path, nametag = NULL, schema = "latest") {
     dictionary_file <- find_dictionary_near_miss(all_files, tag, schema)
     dictionary_misnamed <- !is.null(dictionary_file)
   }
+  misnamed <- setdiff(misnamed, dictionary_file)
   other <- setdiff(all_files, c(recognised, misnamed, dictionary_file))
   csv_other <- other[grepl("\\.csv$", other, ignore.case = TRUE)]
   restricted <- csv_other[restricted_file_name(csv_other, schema)]
@@ -127,24 +141,76 @@ apply_aliases <- function(ctx) {
     ctx$tables[[id]] <- out$table
     if (length(out$used) > 0) renamed[[id]] <- out$used
   }
-  # the dictionary may document either spelling
-  if (!is.null(ctx$dictionary$data)) {
-    data <- ctx$dictionary$data
-    for (id in names(renamed)) {
-      for (canonical in names(renamed[[id]])) {
-        hit <- data$file == id & data$variable == renamed[[id]][[canonical]] &
-          !(data$file == id & data$variable == canonical)
-        data$variable[hit] <- canonical
-      }
-    }
-    ctx$dictionary$data <- data
-  }
   ctx$renamed <- renamed
+  ctx$dictionary <- rename_in_dictionary(ctx$dictionary, renamed)
+  ctx
+}
+
+# The dictionary may document either spelling of a renamed column
+rename_in_dictionary <- function(dictionary, renamed) {
+  if (is.null(dictionary$data)) {
+    return(dictionary)
+  }
+  data <- dictionary$data
+  for (id in names(renamed)) {
+    for (canonical in names(renamed[[id]])) {
+      hit <- data$file == id & data$variable == renamed[[id]][[canonical]] &
+        !(data$file == id & data$variable == canonical)
+      data$variable[hit] <- canonical
+    }
+  }
+  dictionary$data <- data
+  dictionary
+}
+
+# A folder with the participant and contact files of several NAMETAGs (e.g. one
+# set per country): each further set becomes its own context in `groups`, so
+# that its content is checked too. Files of those sets are removed from the
+# main context; R01 still reports the several prefixes.
+split_prefixes <- function(ctx) {
+  candidates <- ctx$nametag_candidates
+  if (length(candidates) < 2) {
+    return(ctx)
+  }
+  has_common <- function(tag, id) {
+    spec <- ctx$schema$files[[id]]
+    any(paste0(tag, "_", c(spec$suffix, unlist(spec$file_aliases))) %in%
+          ctx$all_files)
+  }
+  others <- Filter(function(tag) {
+    has_common(tag, "participant_common") && has_common(tag, "contact_common")
+  }, setdiff(candidates, ctx$nametag))
+  if (length(others) == 0) {
+    return(ctx)
+  }
+  # each file belongs to the longest prefix it starts with
+  owner <- vapply(ctx$all_files, function(file) {
+    hit <- candidates[startsWith(file, paste0(candidates, "_"))]
+    if (length(hit) == 0) "" else hit[which.max(nchar(hit))]
+  }, character(1))
+  groups <- lapply(others, function(tag) {
+    files <- ctx$all_files[owner == tag]
+    group <- read_files(ctx$path, files, tag, ctx$schema)
+    group$nametag_candidates <- tag
+    # one dictionary may serve all sets
+    if (is.null(group$dictionary_file)) {
+      group$dictionary_file <- ctx$dictionary_file
+      group$dictionary <- rename_in_dictionary(ctx$dictionary, group$renamed)
+    }
+    group
+  })
+  taken <- ctx$all_files[owner %in% others]
+  for (field in c("all_files", "misnamed", "unrecognised", "restricted")) {
+    ctx[[field]] <- setdiff(ctx[[field]], taken)
+  }
+  ctx$groups <- groups
   ctx
 }
 
 known_suffixes <- function(schema) {
-  main <- purrr::map_chr(schema$files, "suffix")
+  main <- unlist(lapply(schema$files, function(f) {
+    c(f$suffix, unlist(f$file_aliases))
+  }))
   restricted <- purrr::map_chr(schema$restricted_files, "suffix")
   dict <- paste0(schema$dictionary$basename,
                  ".", c(unlist(schema$options$dictionary_extensions),
@@ -163,7 +229,7 @@ infer_nametags <- function(files, suffixes) {
   prefixes <- unlist(lapply(suffixes, prefixes_of))
   # `NAMETAG_data_dictionary.xlsx` would give the prefix `NAMETAG_data`: a
   # prefix that only a dictionary file suggests is not a second NAMETAG
-  dict <- grepl("dictionary", suffixes, fixed = TRUE)
+  dict <- grepl("dictionary|location", suffixes)
   from_dict <- unlist(lapply(suffixes[dict], prefixes_of))
   from_main <- unlist(lapply(suffixes[!dict], prefixes_of))
   if (length(from_main) > 0) {
@@ -221,7 +287,8 @@ restricted_file_name <- function(files, schema) {
 read_csv_text <- function(file) {
   info <- list(path = file, utf8 = TRUE, bom = FALSE, delimiter = ",",
                parse_error = NULL, parse_warnings = character(),
-               header = character(), blank = list(), n_rows = 0L)
+               header = character(), blank = list(), n_rows = 0L,
+               quoted = integer())
   raw_start <- readBin(file, "raw", n = 3)
   info$bom <- length(raw_start) == 3 &&
     identical(as.integer(raw_start), c(239L, 187L, 191L))
@@ -236,6 +303,10 @@ read_csv_text <- function(file) {
     if (grepl("\t", header_line, fixed = TRUE)) info$delimiter <- "\t"
   }
 
+  # quoted fields that hold no comma, quote or line break
+  info$quoted <- grep("(^|,)\"[^\",]*\"(?=,|$)", lines, perl = TRUE,
+                      useBytes = TRUE)
+
   warnings_seen <- character()
   data <- tryCatch(
     withCallingHandlers(
@@ -243,12 +314,13 @@ read_csv_text <- function(file) {
             na.strings = "NA", strip.white = FALSE, data.table = FALSE,
             check.names = FALSE, showProgress = FALSE),
       warning = function(w) {
-        warnings_seen <<- c(warnings_seen, conditionMessage(w))
+        warnings_seen <<- c(warnings_seen,
+                            hide_row_content(conditionMessage(w)))
         invokeRestart("muffleWarning")
       }
     ),
     error = function(e) {
-      info$parse_error <<- conditionMessage(e)
+      info$parse_error <<- hide_row_content(conditionMessage(e))
       NULL
     }
   )
@@ -294,6 +366,14 @@ as_text_table <- function(x) {
   x
 }
 
+# Text in Latin-1 (a CSV dictionary saved by Excel) as UTF-8, so that it can be
+# searched
+as_utf8 <- function(x) {
+  bad <- !is.na(x) & !validUTF8(x)
+  x[bad] <- iconv(x[bad], "latin1", "UTF-8")
+  x
+}
+
 # Dictionary ------------------------------------------------------
 
 dictionary_field_aliases <- list(
@@ -329,11 +409,19 @@ normalise_dictionary <- function(x, nametag, schema) {
   for (field in c("file", fields)) {
     if (!field %in% names(x)) x[[field]] <- NA_character_
   }
+  # blank cells are empty, also when they are not trimmed by the reader
+  x[] <- lapply(x, function(col) {
+    col <- as_utf8(as.character(col))
+    col[!is.na(col) & trimws(col) == ""] <- NA_character_
+    col
+  })
   x <- fold_continuation_rows(x)
   x$file <- normalise_file_id(x$file, nametag)
   x <- x[!is.na(x$variable), c("file", fields), drop = FALSE]
+  spaced <- x$file[x$variable != trimws(x$variable)]
   x$variable <- trimws(x$variable)
-  list(data = x, found_fields = intersect(unique(canon), fields))
+  list(data = x, found_fields = intersect(unique(canon), fields),
+       spaced = spaced)
 }
 
 # Spreadsheet dictionaries often list one value label per row, leaving the
@@ -375,6 +463,7 @@ read_dictionary <- function(file, nametag, schema) {
       return(out)
     }
     norm <- normalise_dictionary(raw, nametag, schema)
+    norm$text <- as_utf8(unlist(raw, use.names = FALSE))
   } else {
     if (!requireNamespace("readxl", quietly = TRUE)) {
       out$note <- "Package {.pkg readxl} is not installed; dictionary skipped."
@@ -392,6 +481,8 @@ read_dictionary <- function(file, nametag, schema) {
   }
   out$data <- norm$data
   out$layout <- norm$layout
+  out$spaced <- norm$spaced
+  out$text <- norm$text
   out$missing_fields <- setdiff(schema$dictionary$fields, norm$found_fields)
   out
 }
@@ -454,14 +545,16 @@ dictionary_layout <- function(sheet_table, nametag, sheet, schema) {
 read_excel_dictionary <- function(file, nametag, schema) {
   sheets <- readxl::excel_sheets(file)
   layout <- list()
+  text <- character()
   pieces <- lapply(sheets, function(sheet) {
     raw <- as.data.frame(
       suppressMessages(
         readxl::read_excel(file, sheet = sheet, col_types = "text",
-                           col_names = FALSE)
+                           col_names = FALSE, trim_ws = FALSE)
       ),
       stringsAsFactors = FALSE
     )
+    text <<- c(text, unlist(raw, use.names = FALSE))
     d <- dictionary_sheet_table(raw)
     layout <<- c(layout, list(dictionary_layout(d, nametag, sheet, schema)))
     d$file <- sheet
@@ -471,5 +564,7 @@ read_excel_dictionary <- function(file, nametag, schema) {
                    schema = schema)
   found <- unique(unlist(lapply(normed, `[[`, "found_fields")))
   list(data = do.call(rbind, lapply(normed, `[[`, "data")),
-       found_fields = found, layout = Filter(Negate(is.null), layout))
+       found_fields = found, layout = Filter(Negate(is.null), layout),
+       spaced = unlist(lapply(normed, `[[`, "spaced")),
+       text = text[!is.na(text)])
 }

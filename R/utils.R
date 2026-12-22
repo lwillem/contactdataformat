@@ -67,6 +67,20 @@ show_values <- function(x, max_n = 5) {
   shown
 }
 
+# ", found 'a', 'b'" for a message; empty for column types that identify
+# persons or places (schema `sensitive`), which are never quoted in a report
+found_values <- function(schema, spec, x) {
+  if (isTRUE(schema$types[[spec$type]]$sensitive)) {
+    return("")
+  }
+  paste0(", found ", show_values(x))
+}
+
+# data.table quotes rows of the file in its messages (`<<...>>`): remove them
+hide_row_content <- function(x) {
+  gsub("(?s)<<.*>>", "<<row content not shown>>", x, perl = TRUE)
+}
+
 collapse_names <- function(x, max_n = 8) {
   shown <- paste0("`", utils::head(x, max_n), "`", collapse = ", ")
   if (length(x) > max_n) {

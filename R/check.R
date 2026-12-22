@@ -10,13 +10,17 @@
 #' @param path Folder with the dataset files.
 #' @param nametag NAMETAG (file name prefix). Inferred from the file names when
 #'   `NULL`.
-#' @param schema Bundled guideline version (`"latest"`, `"1.0"`) or path to a
+#' @param schema Bundled guideline version (`"latest"`, `"2.0"`) or path to a
 #'   schema YAML file, see [read_schema()].
 #' @param rules Character vector of rule ids to run. All rules when `NULL`.
 #' @param skip Character vector of rule ids that are not run.
 #' @param waive Named character vector: names are rule ids, values are the
 #'   reasons (required). Waived findings stay in the report with severity
 #'   `"waived"` and do not affect the status.
+#' @param existing If `TRUE`, apply the softer rules for a dataset that was
+#'   published before this guideline version: an error remains only where the
+#'   data cannot be read or linked. New submissions are
+#'   checked with `FALSE` (the default).
 #' @param smoke_test If `TRUE`, also run rule R22: load the files with
 #'   `socialmixr::load_survey()` and compute a small contact matrix. Needs the
 #'   suggested package socialmixr.
@@ -40,6 +44,7 @@ check_contact_data <- function(path,
                                rules = NULL,
                                skip = NULL,
                                waive = NULL,
+                               existing = FALSE,
                                smoke_test = FALSE,
                                quiet = FALSE,
                                stop_on_error = FALSE) {
@@ -48,6 +53,7 @@ check_contact_data <- function(path,
   }
   ctx <- read_socrates(path, nametag = nametag, schema = schema)
   ctx$smoke_test <- smoke_test
+  ctx$existing <- isTRUE(existing)
   run_checks(ctx, rules = rules, skip = skip, waive = waive,
              quiet = quiet, stop_on_error = stop_on_error)
 }
@@ -62,9 +68,11 @@ check_contact_data <- function(path,
 #'   household and survey-day common files. `hh` and `sday` may be `NULL`, in
 #'   which case the rule for the missing required table reports it.
 #' @param participant_extra,contact_extra,hh_extra Optional extra tables.
+#' @param participant_location Optional data frame with `part_id` and
+#'   location columns such as `part_postal_code` or `part_region`.
 #' @param dictionary Optional data frame in long format with columns `file`,
 #'   `variable`, `description`, `type` and `values`.
-#' @param ... Passed on to the checker: `rules`, `skip`, `waive`, `quiet`,
+#' @param ... Passed on to the checker: `existing`, `rules`, `skip`, `waive`, `quiet`,
 #'   `stop_on_error`.
 #' @inheritParams check_contact_data
 #' @return A `socrates_report` object.
@@ -80,6 +88,7 @@ check_tables <- function(participant,
                          participant_extra = NULL,
                          contact_extra = NULL,
                          hh_extra = NULL,
+                         participant_location = NULL,
                          dictionary = NULL,
                          nametag = NULL,
                          schema = "latest",
@@ -88,7 +97,8 @@ check_tables <- function(participant,
   supplied <- list(
     participant_common = participant, contact_common = contact,
     hh_common = hh, sday = sday, participant_extra = participant_extra,
-    contact_extra = contact_extra, hh_extra = hh_extra
+    contact_extra = contact_extra, hh_extra = hh_extra,
+    participant_location = participant_location
   )
   supplied <- Filter(Negate(is.null), supplied)
   tables <- lapply(supplied, as_text_table)
@@ -97,7 +107,7 @@ check_tables <- function(participant,
     norm <- normalise_dictionary(dictionary, nametag %||% NA_character_,
                                  schema)
     dict <- list(path = NA_character_, format = "data.frame",
-                 data = norm$data,
+                 data = norm$data, spaced = norm$spaced,
                  missing_fields = setdiff(schema$dictionary$fields,
                                           norm$found_fields),
                  note = NULL)
@@ -124,7 +134,9 @@ run_checks <- function(ctx,
                        skip = NULL,
                        waive = NULL,
                        quiet = FALSE,
-                       stop_on_error = FALSE) {
+                       stop_on_error = FALSE,
+                       existing = isTRUE(ctx$existing)) {
+  ctx$existing <- existing
   schema <- ctx$schema
   all_ids <- purrr::map_chr(schema$rules, "id")
   check_rule_ids(rules, all_ids, "rules")
@@ -137,9 +149,13 @@ run_checks <- function(ctx,
   skipped <- intersect(skip %||% character(), run_ids)
   run_ids <- setdiff(run_ids, skipped)
 
-  results <- lapply(run_ids, function(id) run_rule(id, ctx))
-  findings <- bind_findings(results)
-  findings <- finalise_findings(findings, schema, waive)
+  # further NAMETAG sets of the folder (see split_prefixes()) get the same rules
+  contexts <- c(list(ctx), ctx$groups)
+  results <- lapply(run_ids, function(id) {
+    bind_findings(lapply(contexts, function(one) run_rule(id, one)))
+  })
+  findings <- unique(bind_findings(results))
+  findings <- finalise_findings(findings, schema, waive, existing)
 
   report <- new_socrates_report(findings, ctx, run_ids, skipped,
                                 all_ids[planned], waive)
@@ -201,7 +217,7 @@ run_rule <- function(id, ctx) {
   )
 }
 
-finalise_findings <- function(findings, schema, waive) {
+finalise_findings <- function(findings, schema, waive, existing = FALSE) {
   if (nrow(findings) == 0) {
     findings$severity <- character()
     findings$guideline_ref <- character()
@@ -209,7 +225,7 @@ finalise_findings <- function(findings, schema, waive) {
   }
   findings$severity <- purrr::map2_chr(
     findings$rule_id, findings$variant,
-    function(id, variant) severity_of(schema, id, variant)
+    function(id, variant) severity_of(schema, id, variant, existing)
   )
   findings$guideline_ref <- purrr::map_chr(findings$rule_id, function(id) {
     schema_rule(schema, id)$ref %||% NA_character_

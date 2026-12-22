@@ -1,4 +1,58 @@
-# contactdataformat (development version)
+# contactdataformat 2.0.0 (unreleased)
+
+Implements guideline version 2.0 (22 December 2026).
+
+## Changes that affect results
+
+* Where the guideline says "must", the finding is an error: placeholder values
+  (R07), a `dayofweek` that differs from `sday_id` (R12), the legacy spellings
+  `cont_id` and `part_age` (R05), `cnt_imputed` other than TRUE/FALSE (R23),
+  common-file variables in an extra file (R06), and Zenodo title, creators and
+  version (R36).
+* New argument `existing = TRUE` with softer rules for datasets published
+  before version 2.0: errors remain only where data cannot be read or linked.
+* Ages and age bounds are accepted up to 120 (was 110).
+* A Zenodo version without `v` (`1.0`, `2`) is accepted (R36).
+* Warnings where the guideline text sets no requirement (were errors): postal
+  codes, addresses, coordinates and municipalities (R27), a file named
+  `restricted` in the dataset folder (R27), direct identifier column names
+  (R26), and a table under another file name such as `contacts_common` (R01).
+* Location information (guideline commit `510969f`): in `participant_extra` or
+  in `NAMETAG_participant_location.csv` (one row per `part_id`, free columns).
+  `check_tables()` has a `participant_location` argument. Planned rules R28-R33
+  are removed.
+* Dictionary types are `string`, `code`, `integer`, `numeric`, `boolean`
+  (no `date`); identifiers, `sday_id` and booleans documented as `integer` are
+  a warning.
+* Another CSV file that starts with the NAMETAG is allowed (R01 note; R34
+  warning when socialmixr would merge it).
+* Rule R38 (integer or string identifiers) is removed.
+
+## New checks
+
+* Errors: fields quoted without need, including booleans (R04); a
+  `sday_extra` file and a CSV dictionary next to the spreadsheet (R01); a column
+  in two files and `panel_id` outside `participant_extra` (R06); in extra
+  columns, booleans other than TRUE/FALSE, dates other than YYYYMMDD, ages with
+  decimals and decimal commas (R08); codes not listed in the dictionary (R14);
+  other CSV files without a dictionary sheet, and missing statements on age
+  intervals, categorical `hh_size` and `hh_id = part_id` (R15).
+* Warnings: dictionary layout, type words, variable order and extra spaces (R15).
+
+## Fixes
+
+* Messages no longer quote participant, household or panel identifiers, nor
+  rows quoted by the CSV reader.
+* Tables named `contacts_common`, `participants_common` or `household_common`
+  are now checked; the file name is a warning.
+* A folder with several NAMETAG prefixes: every prefix with participant and
+  contact files is checked.
+* A badly formatted `sday_id` and a misnamed dictionary are reported once.
+* `write_survey()` and `use_template()` write an `.xlsx` dictionary, quote
+  only where needed and explain the gender codes.
+* Messages say "dataset" and "row", not "record".
+
+# contactdataformat 1.0.0 (development, never released)
 
 * Adds `run_check()`: one call that checks a dataset folder, or every dataset
   sub-folder of a parent folder, writes the reports (`csv`, `md`, `json`) and
@@ -7,6 +61,7 @@
 
 ## 26 Nov 2026 (checker and guideline text)
 
+* New content rules from the Flanders 2010 validation, on common-file columns only: R46 (survey dates plausible, weekdays occur, `dayofweek` filled), R47 (`holiday` filled, one value per date) and R48 (no work contacts of participants under 16, identical diaries). They start as warnings or notes; thresholds are schema options. The synthetic example has no work contacts for children.
 * The report status `FAIL` is now `MANDATORY UPDATES NEEDED` (`passed` is unchanged).
 * `cnt_age_multi` is dropped from the contact file (decision Q52): it only
   labels `cnt_age_est_min`/`cnt_age_est_max` and socialmixr does not use it.

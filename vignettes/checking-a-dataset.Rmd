@@ -21,32 +21,6 @@ scientific quality, and it never modifies the data.
 library(contactdataformat)
 ```
 
-`write_survey()` writes the dictionary as a `.csv` file, but the dictionary of
-a published record must be a spreadsheet (`.xlsx`, one sheet per file). This
-helper writes a synthetic survey and converts the dictionary, so the examples
-below look like a real record.
-
-```{r helper}
-write_record <- function(tables, dir, nametag) {
-  write_survey(tables, dir, nametag = nametag)
-  csv <- file.path(dir, paste0(nametag, "_dictionary.csv"))
-  if (!requireNamespace("openxlsx", quietly = TRUE) || !file.exists(csv)) {
-    return(invisible(dir))
-  }
-  wb <- openxlsx::createWorkbook()
-  for (id in unique(tables$dictionary$file)) {
-    sheet <- tables$dictionary[tables$dictionary$file == id,
-                               c("variable", "description", "type", "values")]
-    names(sheet) <- c("Variable", "Description", "Data type", "Allowed values")
-    openxlsx::addWorksheet(wb, id)
-    openxlsx::writeData(wb, id, sheet)
-  }
-  openxlsx::saveWorkbook(wb, file.path(dir, paste0(nametag, "_dictionary.xlsx")))
-  file.remove(csv)
-  invisible(dir)
-}
-```
-
 ## A valid dataset
 
 `example_survey()` builds a small, fully synthetic dataset. `write_survey()`
@@ -54,7 +28,7 @@ writes it in the guideline file layout.
 
 ```{r valid}
 dir <- withr::local_tempdir()
-write_record(example_survey(), dir, "DOE_2012_BELGIUM")
+write_survey(example_survey(), dir, "DOE_2012_BELGIUM")
 list.files(dir)
 
 report <- check_contact_data(dir, quiet = TRUE)
@@ -68,8 +42,8 @@ status.
 ## A faulty dataset
 
 Here the contact ID is called `contact_id` (the guideline draft used three
-different names; the canonical name is `cnt_id`, and the legacy spelling
-`cont_id` is accepted as long as a record uses one spelling in all its files), one contact has all locations `FALSE`, and a ZIP code ended
+different names; the guideline name is `cnt_id`, and the legacy spelling
+`cont_id` is only accepted for datasets published earlier), one contact has all locations `FALSE`, and a ZIP code ended
 up in the participant extra file.
 
 ```{r faulty}
@@ -80,7 +54,7 @@ tables$contact[1, c("cnt_home", "cnt_work", "cnt_school", "cnt_transport",
 tables$participant_extra$zip_code <- "1000"
 
 bad <- withr::local_tempdir()
-write_record(tables, bad, "DOE_2012_BELGIUM")
+write_survey(tables, bad, "DOE_2012_BELGIUM")
 check_contact_data(bad, quiet = TRUE)
 ```
 
@@ -107,9 +81,9 @@ the folder you give), never into a dataset folder.
 root <- withr::local_tempdir()
 dir.create(file.path(root, "DOE_2012_BELGIUM"))
 dir.create(file.path(root, "ROE_2013_FRANCE"))
-write_record(example_survey(), file.path(root, "DOE_2012_BELGIUM"),
+write_survey(example_survey(), file.path(root, "DOE_2012_BELGIUM"),
              "DOE_2012_BELGIUM")
-write_record(tables, file.path(root, "ROE_2013_FRANCE"), "ROE_2013_FRANCE")
+write_survey(tables, file.path(root, "ROE_2013_FRANCE"), "ROE_2013_FRANCE")
 
 run <- run_check(root)
 list.files(run$output_dir)
@@ -150,6 +124,17 @@ as.data.frame(check_tables(legacy$participant, legacy$contact, legacy$hh,
                            legacy$sday, quiet = TRUE))[, c("rule_id", "severity", "column")]
 ```
 
+## New submissions and existing datasets
+
+By default every "must" of the guideline is an error. For a dataset that was
+published before guideline version 2.0, use `existing = TRUE`: errors remain
+only where the data cannot be read or linked. Every other error becomes a warning.
+
+```{r existing}
+check_contact_data(bad, quiet = TRUE)$counts[c("error", "warning")]
+check_contact_data(bad, existing = TRUE, quiet = TRUE)$counts[c("error", "warning")]
+```
+
 ## Rules, severities and waivers
 
 `list_rules()` is the rule catalogue. Classes: `A` automatic (schema driven),
@@ -171,7 +156,7 @@ check_contact_data(bad, quiet = TRUE,
 
 File names, columns, types, allowed values, keys, severities and thresholds
 live in a versioned YAML file bundled with the package
-(`inst/schema/socrates-guidelines-1.0.yaml`). Choices that are still open in
+(`inst/schema/socrates-guidelines-2.0.yaml`). Choices that are still open in
 the guideline are listed by `open_decisions()` together with the schema key
 that encodes the current choice. To try another choice, copy the file, edit it
 and pass the path:
@@ -184,18 +169,18 @@ open_decisions()
 check_contact_data(dir, schema = "my-schema.yaml")
 ```
 
-The package version follows the guideline version: `1.0.z` implements guideline
-`1.0`.
+The package version follows the guideline version: `2.0.z` implements guideline
+`2.0`.
 
-## Keeping restricted geography out of the public record
+## Keeping restricted geography out of the public dataset
 
 `socialmixr` merges every CSV in a dataset that shares a column name (for
 example `part_id`) with the participant or contact table. A restricted file
 with ZIP codes or coordinates in the same folder would therefore be loaded, and
-published, with the survey. Rule R27 flags geography column names (ZIP, address,
-coordinates), restricted-looking files and values that look like postal codes
-or coordinates. Finer geography belongs in a separate restricted file that is
-never part of the public folder.
+published, with the survey. Rule R27 warns about geography column names (ZIP,
+address, coordinates, municipality) and values that look like postal codes or
+coordinates, because of the risk of reidentification, and about a file named
+`restricted` inside the dataset folder.
 
 ## Smoke test with socialmixr
 

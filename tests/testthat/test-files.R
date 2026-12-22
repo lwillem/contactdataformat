@@ -21,20 +21,22 @@ test_that("R01: required files, file names and unrecognised files", {
   dir <- survey_dir(tables)
   writeLines(c("a,b", "1,2"), file.path(dir, "DOE_2012_BELGIUM_timeuse.csv"))
   report <- check_contact_data(dir, quiet = TRUE)
-  expect_hit(report, "R01", "warning")
+  expect_hit(report, "R01", "note")
   expect_msg(report, "R01", "not part of the guideline file set")
-  expect_true(report$passed)
+  # the file is allowed, but its columns must be in the dictionary
+  expect_msg(report, "R15", "are not documented")
+  expect_true(check_contact_data(dir, existing = TRUE, quiet = TRUE)$passed)
   # other files with the NAMETAG are allowed, e.g. time use or locations
   dir <- survey_dir(tables)
   writeLines(c("a,b", "1,2"), file.path(dir, "DOE_2012_BELGIUM_participants_location.csv"))
-  expect_true(check_contact_data(dir, quiet = TRUE)$passed)
+  expect_false("R01" %in% hits(check_contact_data(dir, quiet = TRUE), "error"))
 
   # a CSV with another prefix seems to belong to another record: error
   dir <- survey_dir(tables)
   writeLines(c("a,b", "1,2"), file.path(dir, "OTHER_2012_BELGIUM_timeuse.csv"))
   report <- check_contact_data(dir, quiet = TRUE)
   expect_hit(report, "R01")
-  expect_msg(report, "R01", "another record")
+  expect_msg(report, "R01", "another dataset")
 
   # core file with a different prefix (also a different year)
   dir <- survey_dir(tables)
@@ -94,8 +96,8 @@ test_that("R04: CSV format problems", {
   dir <- survey_dir(tables)
   file <- file.path(dir, "DOE_2012_BELGIUM_participant_common.csv")
   lines <- readLines(file)
-  lines[3] <- sub("\"F\"|\"M\"", "\"\"", lines[3])
-  lines[4] <- sub("\"F\"|\"M\"", "\" \"", lines[4])
+  lines[3] <- sub(",(F|M)$", ",", lines[3])
+  lines[4] <- sub(",(F|M)$", ", ", lines[4])
   writeLines(lines, file)
   report <- check_contact_data(dir, quiet = TRUE)
   blank <- only_rule(report, "R04")
@@ -151,6 +153,7 @@ test_that("R05: common files have exactly the specified columns in order", {
 
   reordered <- tables
   reordered$hh <- reordered$hh[, c("country", "hh_id", "hh_size")]
+  reordered <- redocument(reordered)
   # order is not enforced by default (socialmixr joins by name) ...
   expect_clean(check_survey(reordered))
   # ... but can be made strict in the schema (Q14)
@@ -195,8 +198,9 @@ test_that("R06: extra files match the common files one-to-one", {
   expect_hit(check_survey(nokey), "R06")
 
   shared <- tables
-  shared$participant_extra$cnt_id <- "x"
-  expect_hit(check_survey(shared), "R06", "warning")
+  shared$participant_extra$note <- "x"
+  shared$contact_extra$note <- "x"
+  expect_hit(check_survey(shared), "R06", "error")
 })
 
 test_that("a folder without recognisable file names gives one clear finding", {
@@ -250,11 +254,10 @@ test_that("R06 reports shared columns of an extra file once", {
   tables <- valid_survey()
   tables$contact_extra$part_id <- tables$contact$part_id
   report <- check_survey(tables)
-  shared <- only_rule(report, "R06")
-  shared <- shared[shared$severity == "warning", ]
-  expect_equal(nrow(shared), 1)
-  expect_match(shared$message, "participant_common")
-  expect_match(shared$message, "sday")
+  found <- only_rule(report, "R06")
+  expect_equal(nrow(found), 1)
+  expect_equal(found$severity, "error")
+  expect_match(found$message, "duplicated")
 })
 
 test_that("R01: only one participant and one contact common file", {
@@ -322,10 +325,12 @@ test_that("the dictionary reader finds a header row below a title block", {
   openxlsx::saveWorkbook(wb, file, overwrite = TRUE)
   report <- check_contact_data(dir, quiet = TRUE)
   expect_false(any(grepl("no sheet/section", only_rule(report, "R15")$message)))
-  expect_clean(report)
+  # read, but the header belongs in row 1 with the guideline names
+  expect_hit(report, "R15", "warning")
+  expect_msg(report, "R15", "header is in row 4")
 })
 
-test_that("R15 notes a dictionary layout that differs from the guideline", {
+test_that("R15 warns about a dictionary layout that differs from the guideline", {
   testthat::skip_if_not_installed("openxlsx")
   testthat::skip_if_not_installed("readxl")
   tables <- valid_survey()
@@ -347,7 +352,7 @@ test_that("R15 notes a dictionary layout that differs from the guideline", {
   }
   notes <- function(dir) {
     r15 <- only_rule(check_contact_data(dir, quiet = TRUE), "R15")
-    r15[r15$severity == "note", ]
+    r15[r15$severity == "warning", ]
   }
   dir <- survey_dir(tables)
   write_dict(dir, c("variable", "description", "type", "values"))

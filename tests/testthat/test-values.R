@@ -10,13 +10,14 @@ test_that("R07: missing values only as NA, no placeholder codes", {
   placeholder <- tables
   placeholder$hh$hh_size[1] <- 999L
   placeholder$contact$duration_exact[1] <- -99
-  report <- check_survey(placeholder)
+  expect_hit(check_survey(placeholder), "R07", "error")
+  report <- check_survey(placeholder, existing = TRUE)
   expect_hit(report, "R07", "warning")
   expect_false("R07" %in% hits(report, "error"))
 
   extra <- tables
   extra$participant_extra$bmi <- c(-999, rep(22.5, nrow(tables$participant) - 1))
-  expect_hit(check_survey(extra), "R07", "warning")
+  expect_hit(check_survey(extra), "R07", "error")
 
   extra_token <- tables
   extra_token$participant_extra$smoker <- "NaN"
@@ -49,7 +50,7 @@ test_that("R08: column types and mandatory values", {
 
   date <- tables
   date$sday$sday_id[1] <- "2011-01-10"  # ISO with separators is not YYYYMMDD
-  expect_hit(check_survey(date), "R08")
+  expect_hit(check_survey(date), "R12")
 
   missing_key <- tables
   missing_key$hh$country[2] <- NA
@@ -168,13 +169,11 @@ test_that("R12: survey day consistency", {
 
   weekday <- tables
   weekday$sday$dayofweek[1] <- (weekday$sday$dayofweek[1] + 1L) %% 7L
-  report <- check_survey(weekday)
+  # the columns must be consistent with sday_id
+  expect_hit(check_survey(weekday), "R12", "error")
+  report <- check_survey(weekday, existing = TRUE)
   expect_hit(report, "R12", "warning")
   expect_true(report$passed)
-  # the weekday severity is a schema setting (Q4)
-  schema <- read_schema()
-  schema$rules[[which(purrr::map_chr(schema$rules, "id") == "R12")]]$severities$weekday <- "error"
-  expect_hit(check_survey(weekday, schema = schema), "R12", "error")
 })
 
 test_that("R13: location logic", {
@@ -252,7 +251,10 @@ test_that("holiday is optional in the survey-day file", {
 test_that("holiday accepts TRUE/FALSE and NA; 0/1 is an error", {
   tables <- example_survey(with_holiday = TRUE)
   tables$sday$holiday[1:3] <- NA
-  expect_clean(check_survey(tables))
+  # NA is allowed (format), but with a known date it is a content warning (R47)
+  report <- check_survey(tables)
+  expect_true(report$passed)
+  expect_hit(report, "R47", "warning")
   tables$sday$holiday <- as.integer(tables$sday$holiday)
   report <- check_survey(tables)
   expect_hit(report, "R08", "error")
@@ -275,7 +277,7 @@ test_that("holiday as quoted digits is the legacy form and an error", {
   file <- file.path(dir, "DOE_2012_BELGIUM_sday.csv")
   lines <- readLines(file)
   header <- strsplit(lines[1], ",")[[1]]
-  pos <- match("\"holiday\"", header)
+  pos <- match("holiday", header)
   body <- lapply(strsplit(lines[-1], ","), function(f) {
     if (f[pos] != "NA") f[pos] <- paste0("\"", f[pos], "\"")
     paste(f, collapse = ",")
@@ -340,10 +342,12 @@ test_that("wave is an optional column of the survey-day file", {
   expect_true("R25" %in% hits(report, "manual"))
   expect_msg(report, "R25", "wave")
 
-  # wave in the participant extra file is just an extra variable
+  # wave is a survey-day variable: it must not be in an extra file
   extra <- valid_survey()
   extra$participant_extra$wave <- "W1"
-  expect_clean(check_survey(redocument(extra)))
+  report <- check_survey(redocument(extra))
+  expect_hit(report, "R06", "error")
+  expect_msg(report, "R06", "variables of a common file")
 })
 
 test_that("R07: missing tokens are matched case-insensitively", {
@@ -382,5 +386,5 @@ test_that("hh_size accepts counts, N+ and nursing home", {
   expect_msg(report, "R08", "nursing home")
 
   tables$hh$hh_size[4:5] <- c("99", "3")
-  expect_hit(check_survey(tables), "R07", "warning")
+  expect_hit(check_survey(tables), "R07", "error")
 })

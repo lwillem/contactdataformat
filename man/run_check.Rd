@@ -58,8 +58,8 @@ a dataset folder.
 \details{
 Each sub-folder of \code{path} that holds at least one \code{.csv} file is a dataset
 (one NAMETAG per sub-folder). When there is no such sub-folder, \code{path}
-itself is the dataset. Use \code{single} to override this. Hidden folders, folders starting with \verb{_} and
-the output folder are skipped.
+itself is the dataset. Use \code{single} to override this. Hidden folders,
+folders starting with \verb{_} and the output folder are skipped.
 }
 \examples{
 dir <- withr::local_tempdir()

@@ -5,11 +5,10 @@ Check whether a social contact survey dataset follows the
 layout read by the [socialmixr](https://github.com/epiforecasts/socialmixr)
 package and the SOCRATES tools.
 
-> **Status: first working version for guideline 1.0 (draft).** The schema
-> follows the recommended choices of the guideline review (e.g. `cnt_id` with
-> legacy alias `cont_id`, `cnt_otherplace`, `part_age_exact`); open choices are listed by
-> `open_decisions()` and can be changed in the schema. The package is
-> developed standalone and may later move into `contactsurveys` or `socialmixr`.
+> **Status: version 2.0, for guideline version 2.0 (22 December 2026).** The
+> schema encodes that text; choices that are still open are listed by
+> `open_decisions("open")`. The package is developed standalone and may later
+> move into `contactsurveys` or `socialmixr`.
 
 ## Installation
 
@@ -28,7 +27,7 @@ run <- run_check("path/to/folder")   # one dataset folder, or a folder with one 
 # example script for RStudio: system.file("examples", "run_check_example.R", package = "contactdataformat")
 
 report <- check_contact_data("path/to/NAMETAG_dataset_folder")   # one dataset, nothing written
-report                       # status PASS / PASS WITH WARNINGS / MANDATORY UPDATES NEEDED (errors must be fixed; a record with only warnings can be submitted)
+report                       # status PASS / PASS WITH WARNINGS / MANDATORY UPDATES NEEDED (errors must be fixed; a dataset with only warnings can be submitted)
 summary(report)
 as.data.frame(report)        # findings: rule_id, severity, file, column, ...
 report_write(report, "report.md")   # or .csv / .json
@@ -37,32 +36,43 @@ list_rules()                 # rule catalogue (classes A, X, H, M)
 open_decisions("open")       # guideline choices that are still open
 check_contact_data(path, waive = c(R21 = "group contacts are documented"))   # waive a rule, with a reason
 check_contact_data(path, smoke_test = TRUE)   # also load with socialmixr
+check_contact_data(path, existing = TRUE)     # softer rules, see below
 ```
 
 `check_tables()` runs the same rules on data frames in memory;
-`use_template()` writes an empty submission skeleton; a record carries no
+`use_template()` writes an empty submission skeleton; a dataset carries no
 study metadata file (the study information is in the Zenodo record and the
 dictionary) and at most one `.json`, because socialmixr reads the first
-`.json` file of a record as its citation; `example_survey()` and
+`.json` file of a dataset as its citation; `example_survey()` and
 `write_survey()` create a synthetic valid dataset.
+
+## New submissions and existing datasets
+
+By default the rules for a **new submission** apply: every "must" of the
+guideline is an error. For a dataset that was **published before** version 2.0,
+use `existing = TRUE` (also in `run_check()`). An error then remains only where
+the data cannot be read or linked (missing participant or contact file, missing
+or duplicated keys, broken links). Every other error is a warning. The
+list is the `existing_datasets` block of the schema.
 
 ## What is checked
 
 | Class | Meaning | Examples |
 |---|---|---|
-| A | automatic, schema driven | file names, columns, types (booleans are `TRUE`/`FALSE` only, `0/1` is an error), allowed values (`country` is required and never `NA`; text for several countries or a region is a warning), age encoding, location logic, survey-day dates, key uniqueness, privacy scan, socialmixr smoke test and merge simulation |
-| X | automatic, cross-table | extra files vs common files, foreign keys, dictionary coverage, household size, panel ids (one individual per `panel_id`: same gender, plausible exact age), record hygiene (no CSV that socialmixr would merge), identifier types |
-| H | heuristic, mostly warnings | contact counts, share of missing ages and of missing survey dates, implausible household size (above 20), columns that are entirely `NA`, personal-identifier column names (direct identifiers such as e-mail or phone are errors, the word `name` alone a warning) |
-| M | manual checklist | NAMETAG content, documented conventions, Zenodo record content |
+| A | automatic, schema driven | file names, columns, types (booleans are `TRUE`/`FALSE` only, `0/1` is an error), allowed values (`country` is required and never `NA`; text for several countries or a region is a warning), age encoding (0-120), quoting, booleans, dates and ages in extra columns, codes and statements the dictionary must give, location logic, survey-day dates, key uniqueness, privacy scan, socialmixr smoke test and merge simulation |
+| X | automatic, cross-table | extra files vs common files, foreign keys, dictionary coverage, household size, panel ids (one individual per `panel_id`: same gender, plausible exact age), common-file variables in extra files, other CSV files that socialmixr would merge |
+| H | heuristic, mostly warnings | contact counts, share of missing ages and of missing survey dates, implausible household size (above 20), columns that are entirely `NA`, personal-identifier column names (e-mail, phone, names: a warning) |
+| M | manual checklist | documented conventions, Zenodo dataset content |
 
 The checker also reads a dictionary with a deviating file name (for example
 `NAMETAG_data_dictionary.xlsx`), reports the name as an error and still checks
 its content, and names near-miss column names (`Cnt_Gender`) in its messages.
 
-Rules R28-R33 (content of a restricted geography file) and R37 (covered by R05) are in the catalogue but not yet implemented. Rule R36 (Zenodo metadata) gives no finding for a local folder; it checks the `NAMETAG_reference.json` of a folder downloaded with contactsurveys, and `check_zenodo_record()` (optional) checks a published record by DOI. **Rule R27 flags ZIP codes, addresses and coordinates in a
-public record**, including a restricted geography file placed in the same
-folder, because `socialmixr` merges every CSV that shares a column name with the
-main tables.
+Rule R37 (covered by R05) is in the catalogue but not implemented. Rule R36 (Zenodo metadata) gives no finding for a local folder; it checks the `NAMETAG_reference.json` of a folder downloaded with contactsurveys, and `check_zenodo_record()` (optional) checks a published dataset by DOI. **Rule R27 warns about postal codes,
+addresses, coordinates and municipalities** in a public dataset, because of the
+risk of reidentification. It also warns about a file named `restricted` inside
+the dataset folder, because `socialmixr` merges every CSV that shares a column
+name with the main tables.
 
 ## Privacy
 
@@ -77,8 +87,8 @@ CONTACTDATAFORMAT_FLANDERS_DIR=/path/to/export Rscript -e 'devtools::test()'
 ## Versioning
 
 The package `MAJOR.MINOR` equals the guideline version it implements
-(`1.0.z` implements guideline `1.0`); the third number counts checker fixes.
-Older schemas stay bundled (`guideline_versions()`), and every report records
+(`2.0.z` implements guideline `2.0`); the third number counts checker fixes.
+`guideline_versions()` lists the bundled schemas, and every report notes
 the package version, guideline version and schema hash.
 
 ## Licence and contributing

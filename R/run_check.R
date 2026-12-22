@@ -8,8 +8,8 @@
 #'
 #' Each sub-folder of `path` that holds at least one `.csv` file is a dataset
 #' (one NAMETAG per sub-folder). When there is no such sub-folder, `path`
-#' itself is the dataset. Use `single` to override this. Hidden folders, folders starting with `_` and
-#' the output folder are skipped.
+#' itself is the dataset. Use `single` to override this. Hidden folders,
+#' folders starting with `_` and the output folder are skipped.
 #'
 #' @param path A dataset folder, or a folder with one sub-folder per dataset.
 #' @param output_dir Folder for the reports. Default: `check_reports` inside
@@ -125,10 +125,9 @@ run_check <- function(path,
     } else if (show == "errors") {
       print_problems(report)
     } else {
-      counts <- report$counts
       cli::cli_text(
-        "{report$status}: {counts[['error']]} error(s), ",
-        "{counts[['warning']]} warning(s)"
+        "{report$status}: {report$counts[['error']]} error(s), ",
+        "{report$counts[['warning']]} warning(s)"
       )
     }
   }

@@ -1,0 +1,34 @@
+# contactdataformat: checker for the SOCRATES contact data guidelines
+
+R package with `check_contact_data()` (one dataset folder) and `run_check()` (one or many folders, reports plus `check_summary.csv`). It checks a social contact survey dataset against the guidelines, which live in a separate Overleaf clone, `../contact_data_guidelines/main.tex`. The schema `inst/schema/socrates-guidelines-2.0.yaml` is the machine-readable form of those guidelines and is the single source for variables, options, rule thresholds and `decisions:`; `open_decisions()` lists what is still undecided.
+
+This repository is **public**. Keep this file, code, tests and commit messages free of real survey data, participant identifiers, geography values and local paths to restricted data.
+
+## Start here
+- State, open decisions and next steps (guideline 2.0): `dev/PLAN_checker_261222.docx` (source: `dev/PLAN_checker_261222.md`, git-ignored), then `NEWS.md`.
+- Rule table, appendix and wording of every rule are in `main.tex`; the checker and the text must stay aligned (thresholds, messages, `guideline_ref` pointing to `main.tex` sections).
+
+## Layout
+- `R/rules_files.R`, `rules_record.R`, `rules_values.R`, `rules_cross.R`, `rules_heuristic.R`, `rules_content.R`, `rules_zenodo.R`: one file per rule family (content rules R46-R48 check plausibility of values, on common-file columns only).
+- `R/schema.R` loads the schema, `read.R` reads files and dictionaries, `check.R` runs the rules, `report.R` and `run_check.R` write reports, `example.R` builds the synthetic example dataset.
+- `tests/testthat/`: tests use synthetic fixtures only (`helper-fixtures.R`, `fixtures/`). `dev/` (git-ignored) is an archive of old data-cleaning scripts, runners and runs: apart from the current plan, do not use it and add nothing to it. Runs on real datasets and their reports go to `../contact_data_guidelines/test/`.
+
+## Format decisions to keep (do not re-derive)
+- Guideline 2.0 text wins (aligned with commit `510969f`). "Must" and required formats = error; recommendations and dictionary layout = warning. `existing = TRUE` (published datasets) keeps errors only for unreadable or unlinkable data (`existing_datasets` in the schema).
+- Report status `MANDATORY UPDATES NEEDED` replaces FAIL.
+- Files: one participant and one contact common file; `contacts_common`, `household_common` are read and their name is a warning. The survey-day file has no extra file. Location columns in `participant_extra` or `NAMETAG_participant_location.csv`; geography is a warning (R27).
+- Ages 0-120. Booleans TRUE/FALSE only; dates YYYYMMDD; fields quoted only when needed; `country` never NA; `dayofweek` 0 = Sunday. `hh_size` is a count, `5+` or `nursing home`.
+- Dictionary: sheet per file, header `variable | description | type | values`, types `integer, numeric, string, boolean, code`.
+- Messages never quote identifier or geography values (schema types with `sensitive: true`); for extra columns they give counts only.
+- No rule is stricter than the text: identifier column names (R26), a `restricted` file (R27) and other table names (R01) are warnings.
+
+## Open and not built
+- Rule catalogue vignette and `misc.tex` table generated from the schema (`misc.tex` is out of date).
+- Bringing published datasets into line (after the checker).
+- Not run: live `check_zenodo_record()` call.
+
+## Workflow
+- Before committing: `devtools::test()` (last known: 649 expectations pass, 1 skip because `CONTACTDATAFORMAT_FLANDERS_DIR` is not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
+- Real data never goes in this repo; local data paths stay outside the package (`../contact_data_guidelines/test/`). Messages hold counts and row numbers, never identifiers or geography values.
+- Do not commit or push unless the user asks. Guidelines text (`main.tex`) may be edited when the user asks; fetch first because the user also edits it in Overleaf. Never edit `email_structure.tex`.
+- One outcome per session, no model change inside a session, no polling. Notes for the user are Word (.docx) with markdown only as hidden source. Write a handover when the context passes about 150k.

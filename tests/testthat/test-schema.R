@@ -1,7 +1,7 @@
 test_that("bundled schema versions are listed and readable", {
-  expect_true("1.0" %in% guideline_versions())
+  expect_true("2.0" %in% guideline_versions())
   schema <- read_schema("latest")
-  expect_equal(schema$guideline_version, "1.0")
+  expect_equal(schema$guideline_version, "2.0")
   expect_match(attr(schema, "hash"), "^[0-9a-f]{32}$")
   expect_error(read_schema("9.9"), "Unknown schema")
 })
@@ -18,7 +18,8 @@ test_that("package MAJOR.MINOR equals the newest guideline version", {
 test_that("the rule catalogue lists classes, severities and implementation", {
   rules <- list_rules()
   # R24 (metadata file) was dropped on 2026-11-25; its id is not reused
-  expect_true(all(sprintf("R%02d", setdiff(1:40, c(3, 24))) %in% rules$rule_id))
+  expect_true(all(sprintf("R%02d", setdiff(1:40, c(3, 24, 28:33, 38))) %in%
+                    rules$rule_id))
   expect_false("R24" %in% rules$rule_id)
   expect_true(all(rules$class %in% c("A", "X", "H", "M")))
   expect_true(all(rules$severity %in% c("error", "warning", "note", "manual")))
@@ -28,8 +29,7 @@ test_that("the rule catalogue lists classes, severities and implementation", {
     expect_true(is.function(get0(paste0("rule_", tolower(id)), envir = ns)),
                 info = id)
   }
-  expect_setequal(rules$rule_id[!rules$implemented],
-                  c(sprintf("R%d", 28:33), "R37"))
+  expect_setequal(rules$rule_id[!rules$implemented], "R37")
 })
 
 test_that("decisions are listed with status and point to schema keys", {

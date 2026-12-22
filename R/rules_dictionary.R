@@ -1,0 +1,253 @@
+# Checks that follow from the dictionary (guideline sec. 2.4 and 3.5):
+# columns outside the common specification (R08, R14, R15) and statements the
+# dictionary must make (R15). Messages give counts only: these columns may hold
+# identifiers or geography values.
+
+# Columns of the extra and location files, which the schema does not define
+free_columns <- function(ctx) {
+  out <- list()
+  for (id in intersect(names(ctx$tables),
+                       schema_ids(ctx$schema, c("extra", "optional")))) {
+    known <- c(schema_column_names(ctx$schema, id),
+               schema_key(ctx$schema, id), "part_id", "hh_id", "cnt_id")
+    for (column in setdiff(names(ctx$tables[[id]]), known)) {
+      out[[length(out) + 1]] <- list(id = id, column = column,
+                                     x = ctx$tables[[id]][[column]])
+    }
+  }
+  out
+}
+
+# The type class the dictionary declares for a column, NA when not declared
+declared_class <- function(ctx, id, column) {
+  entry <- dictionary_entry(ctx, id, column)
+  if (is.null(entry) || is.na(entry$type[1])) {
+    return(NA_character_)
+  }
+  dictionary_type_class(entry$type[1])
+}
+
+# Dates written in another format than YYYYMMDD
+other_date_format <- function(x) {
+  month <- "(0?[1-9]|1[0-2])"
+  day <- "(0?[1-9]|[12][0-9]|3[01])"
+  year <- "(19|20)[0-9]{2}"
+  time <- "([ T][0-9:.+Z-]+)?"
+  grepl(paste0("^", year, "[-/.]", month, "[-/.]", day, time, "$"), x) |
+    grepl(paste0("^", day, "[-/.]", month, "[-/.]", year, time, "$"), x) |
+    grepl(paste0("^", month, "/", day, "/", year, time, "$"), x)
+}
+
+# R08: booleans, dates, ages and decimal separator outside the common files
+free_column_findings <- function(ctx) {
+  booleans <- unlist(ctx$schema$types$boolean$values)
+  age_name <- "^(part_age|cnt_age|hh_age)(_exact|_est_min|_est_max|_min|_max|_[0-9]+)?$"
+  found <- new.env()
+  found$out <- list()
+  for (item in free_columns(ctx)) {
+    x <- item$x
+    class <- declared_class(ctx, item$id, item$column)
+    report <- function(variant, bad, message) {
+      if (length(bad) == 0) return(invisible())
+      found$out[[length(found$out) + 1]] <- finding(
+        "R08", variant = variant, file = file_label(ctx, item$id),
+        column = item$column, n_fail = length(bad), n_total = length(x),
+        rows = bad, message = message
+      )
+    }
+    if (identical(class, "boolean")) {
+      report("extra_boolean", which(!is.na(x) & !x %in% booleans),
+             "Documented as boolean: only TRUE or FALSE are allowed.")
+    }
+    if (class %in% c("numeric", "integer")) {
+      report("decimal_comma", which(grepl("^-?[0-9]+,[0-9]+$", x)),
+             "Use a point as decimal separator.")
+    }
+    if (grepl(age_name, item$column)) {
+      report("extra_age", which(grepl("^-?[0-9]+[.][0-9]*[1-9][0-9]*$", x)),
+             "Ages are whole numbers, in completed years.")
+    }
+    report("extra_date", which(other_date_format(x)),
+           "Dates must be written as YYYYMMDD.")
+  }
+  bind_findings(found$out)
+}
+
+# R14: every code of a column documented as `code` is explained. Columns whose
+# codes the schema asks for (duration_multi, ...) are checked by R14 itself.
+code_column_findings <- function(ctx) {
+  out <- list()
+  for (id in names(ctx$tables)) {
+    for (column in names(ctx$tables[[id]])) {
+      spec <- schema_column(ctx$schema, id, column)
+      # identifiers, booleans etc. wrongly typed `code` are left to R15
+      if (isTRUE(spec$codes_in_dictionary) || grepl("_id$", column) ||
+            (!is.null(spec) && !identical(spec$type, "code")) ||
+            !identical(declared_class(ctx, id, column), "code")) {
+        next
+      }
+      x <- ctx$tables[[id]][[column]]
+      present <- unique(x[!is.na(x)])
+      values <- dictionary_entry(ctx, id, column)$values[1]
+      # a reference to a code list (ISO 3166) documents the codes
+      if (length(present) == 0 || grepl("\\bISO\\b", values)) next
+      listed <- parse_codes(values)
+      mentioned <- vapply(present, function(code) {
+        if (is.na(values)) return(FALSE)
+        # byte-wise, so that a non-ASCII code also works in a C locale
+        literal <- gsub("([][{}()+*^$.|?\\\\-])", "\\\\\\1", code,
+                        useBytes = TRUE)
+        grepl(paste0("(^|[^A-Za-z0-9_])", literal, "($|[^A-Za-z0-9_])"),
+              values, perl = TRUE, useBytes = TRUE)
+      }, logical(1))
+      missing <- present[!present %in% listed & !mentioned]
+      if (length(missing) == 0) next
+      out[[length(out) + 1]] <- finding(
+        "R14", file = file_label(ctx, id), column = column,
+        n_fail = sum(x %in% missing), n_total = length(x),
+        message = paste0(
+          length(missing), " code(s) used in the data are not listed in ",
+          "`values` of the dictionary. Every code needs its meaning, e.g. ",
+          "`1 = yes; 2 = no`."
+        )
+      )
+    }
+  }
+  bind_findings(out)
+}
+
+# All text of the dictionary, including notes on an INDEX or README sheet
+dictionary_text <- function(ctx) {
+  data <- ctx$dictionary$data
+  ctx$dictionary$text %||% c(data$description, data$values)
+}
+
+# R15: order and spelling of the rows, types of the extra columns, other CSV
+# files of the dataset, and the statements the guideline asks for
+dictionary_content_findings <- function(ctx, file) {
+  data <- ctx$dictionary$data
+  found <- new.env()
+  found$out <- list()
+  add <- function(...) found$out[[length(found$out) + 1]] <- finding("R15", ...)
+
+  unordered <- character()
+  for (id in names(ctx$tables)) {
+    columns <- names(ctx$tables[[id]])
+    documented <- unique(data$variable[data$file == id &
+                                         data$variable %in% columns])
+    if (!identical(documented, columns[columns %in% documented])) {
+      unordered <- c(unordered, id)
+    }
+  }
+  if (length(unordered) > 0) {
+    add(variant = "order", file = file, n_fail = length(unordered),
+        message = paste0("Sheet(s) ", collapse_names(unordered), ": the ",
+                         "variables are not in the order of the data file."))
+  }
+  spaced <- ctx$dictionary$spaced
+  if (length(spaced) > 0) {
+    add(variant = "spacing", file = file, n_fail = length(spaced),
+        message = paste0("Variable name(s) with extra spaces in sheet(s) ",
+                         collapse_names(unique(spaced)), "; write the column ",
+                         "name exactly as in the CSV header."))
+  }
+
+  for (item in free_columns(ctx)) {
+    class <- declared_class(ctx, item$id, item$column)
+    if (!class %in% c("integer", "numeric")) next
+    x <- item$x[!is.na(item$x) & !grepl("^-?[0-9]+,[0-9]+$", item$x)]
+    pattern <- ctx$schema$types[[class]]$pattern
+    bad <- sum(!matches(x, pattern))
+    if (bad > 0) {
+      add(variant = "type", file = file, column = item$column, n_fail = bad,
+          message = paste0("Documented as `", class, "` in `", item$id, "`, ",
+                           "but the data hold other values."))
+    }
+  }
+
+  # other CSV files of the dataset need a sheet as well
+  if (identical(ctx$source, "folder")) {
+    prefix <- paste0(ctx$nametag, "_")
+    others <- ctx$unrecognised[startsWith(ctx$unrecognised, prefix) &
+                                 !is_dictionary_csv(ctx, ctx$unrecognised) &
+                                 !is_sday_extra(ctx, ctx$unrecognised)]
+    for (other in others) {
+      header <- read_header(file.path(ctx$path, other))
+      id <- normalise_file_id(other, ctx$nametag)
+      undocumented <- setdiff(header, data$variable[data$file == id])
+      if (length(undocumented) > 0) {
+        add(file = file, n_fail = length(undocumented),
+            n_total = length(header),
+            message = paste0(length(undocumented), " column(s) of `", other,
+                             "` are not documented (sheet `", id, "`)."))
+      }
+    }
+  }
+  c(found$out, dictionary_statement_findings(ctx, file))
+}
+
+dictionary_statement_findings <- function(ctx, file) {
+  data <- ctx$dictionary$data
+  text <- dictionary_text(ctx)
+  found <- new.env()
+  found$out <- list()
+  add <- function(variant, message) {
+    found$out[[length(found$out) + 1]] <- finding("R15", variant = variant, file = file,
+                                       message = message)
+  }
+
+  intervals <- any(vapply(ctx$tables, function(tab) {
+    columns <- grep("^(part|cnt)_age_est_(min|max)$", names(tab), value = TRUE)
+    any(!is.na(unlist(tab[columns])))
+  }, logical(1)))
+  if (intervals &&
+        !any(grepl("inclusive|exclusive|not includ|exclud", text,
+                   ignore.case = TRUE))) {
+    add("age_convention", paste0(
+      "Age intervals are used: the dictionary must state that the lower ",
+      "bound is inclusive and the upper bound exclusive."
+    ))
+  }
+
+  size <- get_column(ctx, "hh_common", "hh_size")
+  if (any(!is.na(size) & !grepl("^[0-9]+$", size))) {
+    entry <- dictionary_entry(ctx, "hh_common", "hh_size")
+    if (!is.null(entry) &&
+          (!identical(dictionary_type_class(entry$type[1]), "string") ||
+             is.na(entry$values[1]))) {
+      add("hh_size_type", paste0(
+        "`hh_size` holds categories: the dictionary must give it data type ",
+        "`string` and state the categories used."
+      ))
+    }
+  }
+
+  hh <- get_column(ctx, "participant_common", "hh_id")
+  part <- get_column(ctx, "participant_common", "part_id")
+  if (length(hh) > 0 && !anyNA(hh) && identical(hh, part)) {
+    about_hh <- data[data$variable == "hh_id", , drop = FALSE]
+    stated <- any(grepl("part_id", c(about_hh$description, about_hh$values),
+                        fixed = TRUE)) ||
+      any(grepl("hh_id", text, fixed = TRUE) &
+            grepl("part_id", text, fixed = TRUE))
+    if (!stated) {
+      add("hh_id_statement", paste0(
+        "`hh_id` equals `part_id` for every participant: the dictionary must ",
+        "state that `hh_id` was set equal to `part_id`."
+      ))
+    }
+  }
+  found$out
+}
+
+# `NAMETAG_dictionary*.csv`: a CSV dictionary must not be published
+is_dictionary_csv <- function(ctx, files) {
+  pattern <- paste0("^", ctx$nametag, "_", ctx$schema$dictionary$basename)
+  grepl(pattern, files, ignore.case = TRUE) &
+    grepl("\\.csv$", files, ignore.case = TRUE)
+}
+
+# The survey-day file has no extra file
+is_sday_extra <- function(ctx, files) {
+  tolower(files) == tolower(paste0(ctx$nametag, "_sday_extra.csv"))
+}

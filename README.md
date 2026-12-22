@@ -19,6 +19,9 @@ pak::pak("lwillem/contactdataformat")
 
 ## Usage
 
+[Checking a dataset](vignettes/checking-a-dataset.Rmd) walks through a check
+from start to finish. In short:
+
 ```r
 library(contactdataformat)
 
@@ -46,6 +49,32 @@ dictionary) and at most one `.json`, because socialmixr reads the first
 `.json` file of a dataset as its citation; `example_survey()` and
 `write_survey()` create a synthetic valid dataset.
 
+## Files in a dataset
+
+One folder per dataset, with every file named `<NAMETAG>_<name>`, for example
+`DOE_2012_BELGIUM_participant_common.csv`.
+
+| File | Required |
+|---|---|
+| `participant_common.csv`, `contact_common.csv`, `hh_common.csv`, `sday.csv` | yes |
+| `dictionary.xlsx` (or `.xls`) | yes |
+| `participant_extra.csv`, `contact_extra.csv`, `hh_extra.csv` | no |
+| `participant_location.csv` | no |
+
+`use_template()` writes an empty skeleton with these files.
+
+## Reading the report
+
+| Finding | Meaning |
+|---|---|
+| error | breaks a "must" or a required format of the guideline; fix it |
+| warning | a recommendation, the dictionary layout, a privacy risk or an unlikely value; check it |
+| note | information only |
+
+A dataset with at least one error gets the status `MANDATORY UPDATES NEEDED`.
+With only warnings it is `PASS WITH WARNINGS` and can be submitted, and without
+either it is `PASS`. Findings give counts and row numbers.
+
 ## New submissions and existing datasets
 
 By default the rules for a **new submission** apply: every "must" of the
@@ -55,13 +84,22 @@ the data cannot be read or linked (missing participant or contact file, missing
 or duplicated keys, broken links). Every other error is a warning. The
 list is the `existing_datasets` block of the schema.
 
+## Writing the CSV files
+
+Quote a field only when its value needs it (for example when it contains a
+comma). `write.csv()` quotes all text by default, which the checker reports as an
+error. `write_survey(tables, path, nametag)` writes a list of data frames in the
+expected format, with missing values as `NA`; `example_survey()` shows the
+structure of that list.
+
 ## What is checked
 
 | Class | Meaning | Examples |
 |---|---|---|
 | A | automatic, schema driven | file names, columns, types (booleans are `TRUE`/`FALSE` only, `0/1` is an error), allowed values (`country` is required and never `NA`; text for several countries or a region is a warning), age encoding (0-120), quoting, booleans, dates and ages in extra columns, codes and statements the dictionary must give, location logic, survey-day dates, key uniqueness, privacy scan, socialmixr smoke test and merge simulation |
 | X | automatic, cross-table | extra files vs common files, foreign keys, dictionary coverage, household size, panel ids (one individual per `panel_id`: same gender, plausible exact age), common-file variables in extra files, other CSV files that socialmixr would merge |
-| H | heuristic, mostly warnings | contact counts, share of missing ages and of missing survey dates, implausible household size (above 20), columns that are entirely `NA`, personal-identifier column names (e-mail, phone, names: a warning) |
+| H | heuristic, mostly warnings | contact counts, share of missing ages and of missing survey dates, implausible household size (above 20), columns that are entirely `NA`, personal-identifier column names (e-mail, phone, names) |
+| H | plausibility of values, warnings | survey dates in the future or very old, `dayofweek` and `holiday` filled when the date is known, work contacts of young children, identical contact diaries |
 | M | manual checklist | documented conventions, Zenodo dataset content |
 
 The checker also reads a dictionary with a deviating file name (for example
@@ -76,7 +114,9 @@ name with the main tables.
 
 ## Privacy
 
-The package ships no real survey data. Tests use synthetic fixtures. To check a
+The package ships no real survey data. Tests use synthetic fixtures. Report
+messages do not quote participant, household or panel identifiers or geography
+values, so a report can be shared with the data provider. To test against a
 local export of real data, point to it with an environment variable (the
 relevant tests are skipped when it is unset):
 

@@ -788,7 +788,7 @@ rules:
   - id: R19
     class: X
     severity: warning
-    title: "Household size is not smaller than participants per household"
+    title: "Household size is not smaller than the individuals (panel_id, else part_id) among its participants"
     ref: "main.tex sec. 3.3"
   - id: R20
     class: X

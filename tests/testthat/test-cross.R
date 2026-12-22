@@ -110,6 +110,40 @@ test_that("R19: household size", {
   expect_true(report$passed)
 })
 
+test_that("R19: individuals are counted, by panel_id where present", {
+  # household A has one person with three part_id (days or waves)
+  tables <- valid_survey()
+  household <- tables$participant$hh_id[1]
+  tables$participant$hh_id[2] <- household
+  rows <- which(tables$participant$hh_id == household)
+  expect_length(rows, 3)
+  tables$hh$hh_size[tables$hh$hh_id == household] <- 1L
+  tables$participant_extra$panel_id[rows] <- "PERSON_A"
+  expect_false("R19" %in% hits(check_survey(tables)))
+
+  # two persons in a household of size 1
+  tables$participant_extra$panel_id[rows[3]] <- "PERSON_B"
+  report <- check_survey(tables)
+  expect_hit(report, "R19", "warning")
+  expect_equal(only_rule(report, "R19")$n_fail, 1)
+
+  # a missing panel_id falls back to part_id, so it is another person
+  tables$participant_extra$panel_id[rows[3]] <- NA
+  expect_hit(check_survey(tables), "R19", "warning")
+
+  # panel_id in the survey-day file
+  in_sday <- tables
+  in_sday$sday$panel_id <- in_sday$participant_extra$panel_id
+  in_sday$sday$panel_id[rows] <- "PERSON_A"
+  in_sday$participant_extra$panel_id <- NULL
+  expect_false("R19" %in% hits(check_survey(in_sday)))
+
+  # without panel_id every part_id is a person
+  no_panel <- tables
+  no_panel$participant_extra$panel_id <- NULL
+  expect_hit(check_survey(no_panel), "R19", "warning")
+})
+
 test_that("R20: panel ids", {
   tables <- valid_survey()
   tables$participant_extra$panel_id[2] <- tables$participant_extra$panel_id[1]

@@ -265,10 +265,12 @@ rule_r19 <- function(ctx) {
   if (is.null(hh_id) || is.null(hh_size) || is.null(part_hh)) {
     return(NULL)
   }
-  counts <- table(part_hh[!is.na(part_hh)])
-  n_part <- as.integer(counts[hh_id])
+  person <- individual_keys(ctx, length(part_hh))
+  keep <- !is.na(part_hh) & !duplicated(paste(part_hh, person, sep = "|"))
+  counts <- table(part_hh[keep])
+  n_person <- as.integer(counts[hh_id])
   size <- to_number(hh_size)
-  bad <- which(!is.na(n_part) & !is.na(size) & size < n_part)
+  bad <- which(!is.na(n_person) & !is.na(size) & size < n_person)
   if (length(bad) == 0) {
     return(NULL)
   }
@@ -276,8 +278,9 @@ rule_r19 <- function(ctx) {
     "R19", file = file_label(ctx, "hh_common"), column = "hh_size",
     n_fail = length(bad), n_total = length(hh_id), rows = bad,
     message = paste0(
-      "`hh_size` is smaller than the number of participants of the ",
-      "household; correct `hh_size` or document the exception."
+      "`hh_size` is smaller than the number of individuals of the household ",
+      "among the participants (counted by `panel_id` where present, otherwise ",
+      "`part_id`); correct `hh_size` or document the exception."
     )
   )
 }
@@ -293,6 +296,22 @@ panel_columns <- function(ctx) {
     }
   }
   NULL
+}
+
+# One key per row of the participant file: rows with the same key are the same
+# individual (panel_id where present, otherwise part_id)
+individual_keys <- function(ctx, n) {
+  part <- get_column(ctx, "participant_common", "part_id")
+  if (is.null(part)) {
+    return(paste0("row:", seq_len(n)))
+  }
+  key <- ifelse(is.na(part), paste0("row:", seq_len(n)), paste0("part:", part))
+  pc <- panel_columns(ctx)
+  if (!is.null(pc)) {
+    panel <- pc$panel[match(part, pc$part, incomparables = NA)]
+    key <- ifelse(is.na(panel), key, paste0("panel:", panel))
+  }
+  key
 }
 
 rule_r20 <- function(ctx) {

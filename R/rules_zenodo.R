@@ -4,13 +4,13 @@
 # gives no finding. It runs when the metadata is available:
 #   * a folder downloaded with contactsurveys holds `NAMETAG_reference.json`
 #     (title, authors, year, version, DOI, references);
-#   * `check_zenodo_record()` reads the metadata of a published record (by DOI,
+#   * `check_zenodo_record()` reads the metadata of a published dataset (by DOI,
 #     record number, URL or a saved JSON file), which needs a network
 #     connection for a DOI.
 
 zenodo_community <- "social_contact_data"
 
-#' Check the Zenodo metadata of a record (optional)
+#' Check the Zenodo metadata of a dataset (optional)
 #'
 #' The metadata of the Zenodo record is the source of the citation of a dataset
 #' (`contactsurveys::get_citation()`). This function checks it against the
@@ -23,7 +23,7 @@ zenodo_community <- "social_contact_data"
 #' [check_contact_data()] checks the `NAMETAG_reference.json` it contains.
 #'
 #' @param x One of: a DOI (`10.5281/zenodo.123456`), a Zenodo record number or
-#'   URL (needs a network connection; only the record number is sent), the
+#'   URL (needs a network connection; only the dataset number is sent), the
 #'   path to a saved record (`.json` from the Zenodo API) or to a
 #'   `NAMETAG_reference.json` file, a folder with such a reference file, or an
 #'   already parsed record (a list).
@@ -76,7 +76,7 @@ zenodo_input <- function(x) {
   if (is.na(id)) {
     cli::cli_abort(c(
       "{.arg x} is not a file, a folder, a DOI or a Zenodo record.",
-      i = "Use a DOI such as `10.5281/zenodo.123456`, a record URL, or a JSON file."
+      i = "Use a DOI such as `10.5281/zenodo.123456`, a dataset URL, or a JSON file."
     ))
   }
   zenodo_from_parsed(zenodo_fetch(id))
@@ -90,7 +90,7 @@ zenodo_record_id <- function(x) {
   if (grepl("^[0-9]+$", trimws(x))) trimws(x) else NA_character_
 }
 
-# Only the record number is sent to Zenodo
+# Only the dataset number is sent to Zenodo
 zenodo_fetch <- function(id) {
   url <- paste0("https://zenodo.org/api/records/", id)
   old <- options(timeout = 30)
@@ -100,7 +100,7 @@ zenodo_fetch <- function(id) {
     error = function(e) {
       cli::cli_abort(c(
         "The Zenodo record {id} could not be retrieved.",
-        i = "Check the network connection and that the record is published.",
+        i = "Check the network connection and that the dataset is published.",
         x = conditionMessage(e)
       ))
     }
@@ -207,7 +207,7 @@ rule_r36 <- function(ctx) {
 
   # creators: persons, family name first
   if (length(z$creators) == 0) {
-    add("creators", "The record has no creators.", "creators")
+    add("creators", "The dataset has no creators.", "creators")
   } else {
     plain <- z$creators[!grepl(",", z$creators, fixed = TRUE)]
     if (length(plain) > 0) {
@@ -229,13 +229,13 @@ rule_r36 <- function(ctx) {
         "year")
   }
 
-  # version such as v1.0
+  # a numeric version such as v1.0 (the "v" is not required)
   if (is.na(z$version) || !nzchar(z$version)) {
     add("version", "The version is missing; use a scheme such as `v1.0`.",
         "version")
-  } else if (!grepl("^v[0-9]+(\\.[0-9]+)*$", z$version)) {
-    add("version", paste0("The version `", z$version, "` does not follow the ",
-                          "scheme `v1.0`, `v1.1`, ..."), "version")
+  } else if (!grepl("^v?[0-9]+(\\.[0-9]+)*$", z$version)) {
+    add("version", paste0("The version `", z$version, "` is not numeric; use ",
+                          "a scheme such as `v1.0`, `v1.1`."), "version")
   }
 
   # DOI
@@ -263,7 +263,7 @@ rule_r36 <- function(ctx) {
                                 "geographic scope."), "description")
     }
     if (!zenodo_community %in% z$communities) {
-      add("community", paste0("The record is not in the Social Contact Data ",
+      add("community", paste0("The dataset is not in the Social Contact Data ",
                               "community (`", zenodo_community, "`)."),
           "communities")
     }
@@ -276,12 +276,12 @@ rule_r36 <- function(ctx) {
     }
     if (!identical(tolower(z$access), "open")) {
       add("access", paste0("The access right is `", z$access %||% NA,
-                           "`; the record and its files must be open, ",
+                           "`; the dataset and its files must be open, ",
                            "because they are downloaded without ",
                            "authentication."), "access_right")
     }
     if (length(z$files) == 0) {
-      add("files", "The record has no files.", "files")
+      add("files", "The dataset has no files.", "files")
     } else {
       tag <- names(infer_nametags(z$files, known_suffixes(read_schema("latest"))))[1]
       if (!is.na(tag) && !is.null(tag)) {

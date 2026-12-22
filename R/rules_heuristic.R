@@ -211,8 +211,8 @@ rule_r26 <- function(ctx) {
         "R26", variant = if (is_direct) "direct" else "default",
         file = file_label(ctx, item$id), column = item$column,
         message = if (is_direct) {
-          paste0("Column name suggests a direct personal identifier; it must ",
-                 "not be in a public record: remove it.")
+          paste0("Column name suggests a direct personal identifier: remove ",
+                 "it before the dataset is published.")
         } else {
           paste0("Column name suggests a personal identifier; remove it or ",
                  "justify it in the dictionary.")
@@ -245,13 +245,20 @@ rule_r27 <- function(ctx) {
 
   # 1. restricted geography file inside the public folder
   for (file in ctx$restricted) {
+    named_restricted <- "restricted" %in% name_tokens(file)
     out[[length(out) + 1]] <- finding(
-      "R27", file = file,
+      "R27", variant = if (named_restricted) "restricted_file" else "default",
+      file = file,
       message = paste0(
-        "File looks like a restricted geography file (ZIP, coordinates). It ",
-        "must not be part of the public record: socialmixr merges every CSV ",
-        "that shares a column (e.g. `part_id`) with the participant table, ",
-        "so it would be loaded and published with the survey."
+        if (named_restricted) {
+          paste0("File is named as a restricted geography file: move it out ",
+                 "of the folder before the dataset is published. ")
+        } else {
+          paste0("File name suggests a geography file: check the risk of ",
+                 "reidentification before publishing it. ")
+        },
+        "socialmixr merges every CSV that shares a column (e.g. `part_id`) ",
+        "with the participant table, so it would be loaded with the survey."
       )
     )
   }
@@ -270,8 +277,7 @@ rule_r27 <- function(ctx) {
             paste0("; it shares ", collapse_names(shares),
                    " with the survey tables, so socialmixr would merge it")
           },
-          ". Keep ZIP codes, addresses and coordinates in a separate ",
-          "restricted file."
+          ". Check the risk of reidentification before publishing them."
         )
       )
     }
@@ -285,8 +291,9 @@ rule_r27 <- function(ctx) {
           "R27", file = file_label(ctx, id), column = column,
           message = paste0(
             "Column name indicates geography (ZIP, address, coordinates, ",
-            "municipality or NIS code). Public files may only carry region and ",
-            "province; finer information belongs in a separate restricted file."
+            "municipality or NIS code). Check the risk of reidentification ",
+            "before publishing it; a separate file keeps location information ",
+            "apart."
           )
         )
       }
@@ -323,8 +330,8 @@ scan_geography_values <- function(ctx, geography_name) {
           "R27", variant = "zip_values", file = file_label(ctx, id),
           column = column,
           message = paste0("Values look like four-digit postal codes (",
-                           length(unique(values)), " distinct); postal codes ",
-                           "must not be in the public record.")
+                           length(unique(values)), " distinct); check the ",
+                           "risk of reidentification before publishing them.")
         )
       }
       for (box in boxes) {
@@ -344,8 +351,8 @@ scan_geography_values <- function(ctx, geography_name) {
         column = paste(c(lat_like[1], lon_like[1]), collapse = ", "),
         message = paste0(
           "Two numeric columns lie within geographic coordinate ranges ",
-          "(latitude/longitude pair); coordinates must not be in the public ",
-          "record."
+          "(latitude/longitude pair); check the risk of reidentification ",
+          "before publishing coordinates."
         )
       )
     }

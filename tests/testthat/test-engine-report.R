@@ -36,7 +36,7 @@ test_that("rules and skip select which rules run", {
   skipped <- check_survey(tables, skip = "R16")
   expect_false("R16" %in% hits(skipped, "error"))
   expect_true("R16" %in% skipped$meta$rules_skipped)
-  expect_true(all(sprintf("R%d", 28:33) %in% skipped$meta$rules_planned))
+  expect_true("R37" %in% skipped$meta$rules_planned)
 })
 
 test_that("a crashing rule becomes an error finding instead of aborting", {
@@ -101,7 +101,7 @@ test_that("report_write writes Markdown, CSV and JSON", {
   parsed <- jsonlite::read_json(json, simplifyVector = TRUE)
   expect_equal(parsed$status, "MANDATORY UPDATES NEEDED")
   expect_false(parsed$passed)
-  expect_equal(parsed$meta$guideline_version, "1.0")
+  expect_equal(parsed$meta$guideline_version, "2.0")
   expect_true("R16" %in% parsed$findings$rule_id)
 
   expect_error(report_write(report, file.path(dir, "r.txt")), "should be one of")

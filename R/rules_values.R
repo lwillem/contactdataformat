@@ -4,7 +4,7 @@
 # supplied common tables; collect the returned findings.
 each_schema_column <- function(ctx, fun) {
   out <- list()
-  for (id in schema_ids(ctx$schema, "common")) {
+  for (id in schema_ids(ctx$schema, c("common", "optional"))) {
     if (!has_table(ctx, id)) next
     for (spec in schema_columns(ctx$schema, id)) {
       if (!spec$name %in% names(ctx$tables[[id]])) next
@@ -31,7 +31,8 @@ rule_r07 <- function(ctx) {
     for (column in names(tab)) {
       x <- tab[[column]]
       # case-insensitive and ignoring surrounding spaces (`Null`, `UNKNOWN`)
-      bad <- which(!is.na(x) & tolower(trimws(x)) %in% tolower(aliases))
+      bad <- which(!is.na(x) & (tolower(trimws(x)) %in% tolower(aliases) |
+                                  trimws(x) == ""))
       if (length(bad) > 0) {
         out[[length(out) + 1]] <- finding(
           "R07", file = file_label(ctx, id), column = column,
@@ -91,7 +92,8 @@ type_problem <- function(schema, spec, x) {
     accepted <- c(unlist(def$values), boolean_legacy_values(schema, spec))
     return(non_missing & !x %in% accepted)
   }
-  if (is.null(def$pattern)) {
+  # a column with a fixed list of values is checked against that list (R09)
+  if (is.null(def$pattern) || !is.null(spec$enum)) {
     return(rep(FALSE, length(x)))
   }
   non_missing & !matches(ifelse(is.na(x), "", x), def$pattern)
@@ -99,7 +101,7 @@ type_problem <- function(schema, spec, x) {
 
 rule_r08 <- function(ctx) {
   schema <- ctx$schema
-  each_schema_column(ctx, function(id, spec, x, file) {
+  common <- each_schema_column(ctx, function(id, spec, x, file) {
     out <- list()
     # the format of a date (sday_id) is checked by R12 only
     bad <- if (identical(spec$type, "date_yyyymmdd")) {
@@ -143,7 +145,9 @@ rule_r08 <- function(ctx) {
       missing <- which(is.na(x))
       if (length(missing) > 0) {
         out[[length(out) + 1]] <- finding(
-          "R08", file = file, column = spec$name, n_fail = length(missing),
+          "R08",
+          variant = if (identical(spec$type, "id")) "missing_key" else "default",
+          file = file, column = spec$name, n_fail = length(missing),
           n_total = length(x), rows = missing,
           message = paste0("Missing values (`NA`) are not allowed in this column.",
                            if (!is.null(spec$na_hint)) paste0(" ", spec$na_hint, "."))
@@ -152,6 +156,7 @@ rule_r08 <- function(ctx) {
     }
     bind_findings(out)
   })
+  bind_findings(list(common, free_column_findings(ctx)))
 }
 
 rule_r09 <- function(ctx) {
@@ -308,7 +313,7 @@ rule_r11 <- function(ctx) {
       out[[length(out) + 1]] <- finding(
         "R11", file = file_label(ctx, id), n_fail = sum(unknown),
         n_total = nrow(tab),
-        message = sprintf("%.0f%% of the records have no age information (threshold %.0f%%).",
+        message = sprintf("%.0f%% of the rows have no age information (threshold %.0f%%).",
                           100 * share, 100 * limit)
       )
     }
@@ -443,7 +448,7 @@ rule_r14 <- function(ctx) {
   if (is.null(ctx$dictionary) || is.null(ctx$dictionary$data)) {
     return(NULL)
   }
-  each_schema_column(ctx, function(id, spec, x, file) {
+  common <- each_schema_column(ctx, function(id, spec, x, file) {
     if (!isTRUE(spec$codes_in_dictionary)) return(NULL)
     present <- unique(x[!is.na(x)])
     if (length(present) == 0) return(NULL)
@@ -483,4 +488,5 @@ rule_r14 <- function(ctx) {
     }
     bind_findings(out)
   })
+  bind_findings(list(common, code_column_findings(ctx)))
 }

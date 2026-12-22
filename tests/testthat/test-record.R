@@ -13,7 +13,7 @@ test_that("R34: CSV files that socialmixr would merge unintentionally", {
   write_csv_utf8(lookup, file.path(dir, "DOE_2012_BELGIUM_lookup.csv"))
   report <- check_contact_data(dir, quiet = TRUE)
   expect_false("R34" %in% hits(report, "error"))
-  expect_hit(report, "R01", "warning")
+  expect_hit(report, "R01", "note")
 
   dir <- survey_dir(tables)
   repeated <- data.frame(part_id = rep(tables$participant$part_id[1], 3),
@@ -51,24 +51,6 @@ test_that("R35: a CSV dictionary is noted; R01 makes it an error", {
   expect_hit(report, "R35", "note")
   expect_msg(report, "R01", "must be a spreadsheet")
   expect_equal(report$status, "MANDATORY UPDATES NEEDED")
-})
-
-test_that("R38: identifier types agree across files", {
-  tables <- valid_survey()
-  mixed <- tables
-  numeric_ids <- seq_len(nrow(mixed$participant))
-  mixed$participant$part_id <- numeric_ids
-  mixed$sday$part_id <- numeric_ids
-  mixed$participant_extra$part_id <- numeric_ids
-  # the contact file still holds the string ids
-  report <- check_survey(mixed)
-  expect_hit(report, "R38")
-  expect_msg(report, "R38", "part_id")
-
-  all_numeric <- mixed
-  map <- stats::setNames(numeric_ids, tables$participant$part_id)
-  all_numeric$contact$part_id <- unname(map[tables$contact$part_id])
-  expect_false("R38" %in% hits(check_survey(all_numeric), "error"))
 })
 
 test_that("R39: diary_weight is numeric without missing values", {
@@ -149,11 +131,14 @@ test_that("a dataset with the legacy cont_id passes in memory and on disk", {
   legacy <- rename_contact_key(valid_survey(), "cnt_id", "cont_id")
   # the dictionary may document either spelling
   legacy$dictionary$variable[legacy$dictionary$variable == "cnt_id"] <- "cont_id"
-  report <- check_survey(legacy)
+  # new submissions must use cnt_id
+  expect_hit(check_survey(legacy), "R05", "error")
+  report <- check_survey(legacy, existing = TRUE)
   expect_clean(report)
   expect_hit(report, "R05", "note")
   expect_msg(report, "R05", "legacy spelling")
-  expect_clean(check_contact_data(survey_dir(legacy), quiet = TRUE))
+  expect_clean(check_contact_data(survey_dir(legacy), existing = TRUE,
+                                  quiet = TRUE))
 })
 
 test_that("legacy cont_id: key rules still apply", {
@@ -191,7 +176,8 @@ test_that("both cnt_id and cont_id in one file is not an accepted alias use", {
 test_that("part_age is an accepted alias of part_age_exact", {
   tables <- valid_survey()
   names(tables$participant)[names(tables$participant) == "part_age_exact"] <- "part_age"
-  report <- check_survey(tables)
+  expect_hit(check_survey(tables), "R05", "error")
+  report <- check_survey(tables, existing = TRUE)
   expect_false("R05" %in% hits(report, "error"))
   expect_msg(report, "R05", "legacy spelling")
 })

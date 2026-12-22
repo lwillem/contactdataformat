@@ -7,7 +7,7 @@
 list_rules(schema = "latest")
 }
 \arguments{
-\item{schema}{Either a bundled guideline version (\code{"latest"}, \code{"1.0"}) or
+\item{schema}{Either a bundled guideline version (\code{"latest"}, \code{"2.0"}) or
 the path to a schema YAML file. A path lets you try a modified schema,
 for example with a different severity or an open decision resolved
 differently.}

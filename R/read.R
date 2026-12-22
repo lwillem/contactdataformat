@@ -229,7 +229,7 @@ infer_nametags <- function(files, suffixes) {
   prefixes <- unlist(lapply(suffixes, prefixes_of))
   # `NAMETAG_data_dictionary.xlsx` would give the prefix `NAMETAG_data`: a
   # prefix that only a dictionary file suggests is not a second NAMETAG
-  dict <- grepl("dictionary", suffixes, fixed = TRUE)
+  dict <- grepl("dictionary|location", suffixes)
   from_dict <- unlist(lapply(suffixes[dict], prefixes_of))
   from_main <- unlist(lapply(suffixes[!dict], prefixes_of))
   if (length(from_main) > 0) {
@@ -287,7 +287,8 @@ restricted_file_name <- function(files, schema) {
 read_csv_text <- function(file) {
   info <- list(path = file, utf8 = TRUE, bom = FALSE, delimiter = ",",
                parse_error = NULL, parse_warnings = character(),
-               header = character(), blank = list(), n_rows = 0L)
+               header = character(), blank = list(), n_rows = 0L,
+               quoted = integer())
   raw_start <- readBin(file, "raw", n = 3)
   info$bom <- length(raw_start) == 3 &&
     identical(as.integer(raw_start), c(239L, 187L, 191L))
@@ -301,6 +302,10 @@ read_csv_text <- function(file) {
     if (grepl(";", header_line, fixed = TRUE)) info$delimiter <- ";"
     if (grepl("\t", header_line, fixed = TRUE)) info$delimiter <- "\t"
   }
+
+  # quoted fields that hold no comma, quote or line break
+  info$quoted <- grep("(^|,)\"[^\",]*\"(?=,|$)", lines, perl = TRUE,
+                      useBytes = TRUE)
 
   warnings_seen <- character()
   data <- tryCatch(
@@ -361,6 +366,14 @@ as_text_table <- function(x) {
   x
 }
 
+# Text in Latin-1 (a CSV dictionary saved by Excel) as UTF-8, so that it can be
+# searched
+as_utf8 <- function(x) {
+  bad <- !is.na(x) & !validUTF8(x)
+  x[bad] <- iconv(x[bad], "latin1", "UTF-8")
+  x
+}
+
 # Dictionary ------------------------------------------------------
 
 dictionary_field_aliases <- list(
@@ -396,11 +409,19 @@ normalise_dictionary <- function(x, nametag, schema) {
   for (field in c("file", fields)) {
     if (!field %in% names(x)) x[[field]] <- NA_character_
   }
+  # blank cells are empty, also when they are not trimmed by the reader
+  x[] <- lapply(x, function(col) {
+    col <- as_utf8(as.character(col))
+    col[!is.na(col) & trimws(col) == ""] <- NA_character_
+    col
+  })
   x <- fold_continuation_rows(x)
   x$file <- normalise_file_id(x$file, nametag)
   x <- x[!is.na(x$variable), c("file", fields), drop = FALSE]
+  spaced <- x$file[x$variable != trimws(x$variable)]
   x$variable <- trimws(x$variable)
-  list(data = x, found_fields = intersect(unique(canon), fields))
+  list(data = x, found_fields = intersect(unique(canon), fields),
+       spaced = spaced)
 }
 
 # Spreadsheet dictionaries often list one value label per row, leaving the
@@ -442,6 +463,7 @@ read_dictionary <- function(file, nametag, schema) {
       return(out)
     }
     norm <- normalise_dictionary(raw, nametag, schema)
+    norm$text <- as_utf8(unlist(raw, use.names = FALSE))
   } else {
     if (!requireNamespace("readxl", quietly = TRUE)) {
       out$note <- "Package {.pkg readxl} is not installed; dictionary skipped."
@@ -459,6 +481,8 @@ read_dictionary <- function(file, nametag, schema) {
   }
   out$data <- norm$data
   out$layout <- norm$layout
+  out$spaced <- norm$spaced
+  out$text <- norm$text
   out$missing_fields <- setdiff(schema$dictionary$fields, norm$found_fields)
   out
 }
@@ -521,14 +545,16 @@ dictionary_layout <- function(sheet_table, nametag, sheet, schema) {
 read_excel_dictionary <- function(file, nametag, schema) {
   sheets <- readxl::excel_sheets(file)
   layout <- list()
+  text <- character()
   pieces <- lapply(sheets, function(sheet) {
     raw <- as.data.frame(
       suppressMessages(
         readxl::read_excel(file, sheet = sheet, col_types = "text",
-                           col_names = FALSE)
+                           col_names = FALSE, trim_ws = FALSE)
       ),
       stringsAsFactors = FALSE
     )
+    text <<- c(text, unlist(raw, use.names = FALSE))
     d <- dictionary_sheet_table(raw)
     layout <<- c(layout, list(dictionary_layout(d, nametag, sheet, schema)))
     d$file <- sheet
@@ -538,5 +564,7 @@ read_excel_dictionary <- function(file, nametag, schema) {
                    schema = schema)
   found <- unique(unlist(lapply(normed, `[[`, "found_fields")))
   list(data = do.call(rbind, lapply(normed, `[[`, "data")),
-       found_fields = found, layout = Filter(Negate(is.null), layout))
+       found_fields = found, layout = Filter(Negate(is.null), layout),
+       spaced = unlist(lapply(normed, `[[`, "spaced")),
+       text = text[!is.na(text)])
 }

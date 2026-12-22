@@ -36,7 +36,7 @@ test_that("R23: imputation is flagged", {
   bad_flag <- tables
   bad_flag$contact_extra$cnt_imputed <- ifelse(bad_flag$contact_extra$cnt_imputed,
                                                "Y", "N")
-  expect_hit(check_survey(bad_flag), "R23", "warning")
+  expect_hit(check_survey(bad_flag), "R23", "error")
 })
 
 test_that("R25 lists manual items without affecting the status", {
@@ -55,35 +55,37 @@ test_that("R26: personal identifiers in column names", {
   tables$participant_extra$school_name <- "x"
   report <- check_survey(tables)
   # direct identifiers are errors, the ambiguous token `name` a warning
-  expect_hit(report, "R26", "error")
+  expect_false("R26" %in% hits(report, "error"))
   expect_hit(report, "R26", "warning")
   r26 <- only_rule(report, "R26")
-  expect_setequal(r26$column[r26$severity == "error"], c("surname", "phone_number"))
-  expect_equal(r26$column[r26$severity == "warning"], "school_name")
+  expect_true(all(c("surname", "phone_number", "school_name") %in% r26$column))
+  expect_true(all(r26$severity == "warning"))
 })
 
 test_that("R27: ZIP, address and coordinate columns are flagged", {
   tables <- valid_survey()
   geo <- tables
-  geo$participant_extra$city_zip_code <- "9999"
+  geo$participant_extra$city_zip_code <- "9100"
   geo$participant_extra$latitude <- 51.2
   geo$participant_extra$longitude <- 4.4
   geo$contact_extra$street <- "x"
   report <- check_survey(redocument(geo))
-  expect_hit(report, "R27")
+  # the guideline asks for caution: a warning, also for new submissions
+  expect_hit(report, "R27", "warning")
+  expect_false("R27" %in% hits(report, "error"))
   expect_setequal(only_rule(report, "R27")$column,
                   c("city_zip_code", "latitude", "longitude", "street"))
-  expect_false(report$passed)
+  expect_true(report$passed)
 })
 
 test_that("R27: municipality, city and NIS columns are always flagged", {
   tables <- valid_survey()
   tables$participant_extra$municipality <- "Faketown"
   tables <- redocument(tables)
-  expect_hit(check_survey(tables), "R27")
+  expect_hit(check_survey(tables), "R27", "warning")
 
   tables$participant_extra$zip <- "1000"
-  expect_hit(check_survey(redocument(tables)), "R27")
+  expect_hit(check_survey(redocument(tables)), "R27", "warning")
 })
 
 test_that("R27: region and province columns are fine", {
@@ -129,9 +131,9 @@ test_that("R27: a restricted geography file must not be in the public folder", {
   )
   write_csv_utf8(geo, file.path(dir, "DOE_2012_BELGIUM_geo_restricted.csv"))
   report <- check_contact_data(dir, quiet = TRUE)
-  expect_hit(report, "R27")
+  expect_hit(report, "R27", "warning")
   expect_msg(report, "R27", "restricted geography file")
-  expect_false(report$passed)
+  expect_true(report$passed)
   # the file is not reported twice as an unrecognised CSV
   expect_false("R01" %in% hits(report, "warning"))
 
@@ -141,9 +143,16 @@ test_that("R27: a restricted geography file must not be in the public folder", {
                     postcode = "1000", stringsAsFactors = FALSE)
   write_csv_utf8(odd, file.path(dir, "DOE_2012_BELGIUM_places.csv"))
   report <- check_contact_data(dir, quiet = TRUE)
-  expect_hit(report, "R27")
+  expect_hit(report, "R27", "warning")
   expect_msg(report, "R27", "would merge")
-  expect_hit(report, "R01", "warning")
+  expect_hit(report, "R01", "note")
+
+  # a geography file that is not named `restricted` is a warning
+  dir <- survey_dir(tables)
+  write_csv_utf8(odd, file.path(dir, "DOE_2012_BELGIUM_geo.csv"))
+  report <- check_contact_data(dir, quiet = TRUE)
+  expect_hit(report, "R27", "warning")
+  expect_false("R27" %in% hits(report, "error"))
 })
 
 test_that("socialmixr merges a stray geography file (why R27 exists)", {

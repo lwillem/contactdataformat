@@ -6,23 +6,19 @@
 # `decisions` and can be changed by editing the value they point to; pass the
 # edited file to the checker with `check_contact_data(path, schema = "<file>")`.
 #
-# Status: guideline version 1.0 DRAFT. Main choices: `cnt_id` (legacy alias
-# `cont_id`), `cnt_otherplace`, `part_age_exact` (alias `part_age`), survey-day
-# file keyed by `part_id`, no `sday_id` in the contact file, TRUE/FALSE
-# booleans (0/1 is an error), UTF-8, all common columns mandatory (only
-# `holiday` and `wave` are optional), column order not enforced, no study
-# metadata file (socialmixr reads the first .json file of a record as its
-# citation).
+# Status: guideline version 2.0 (22 December 2026), the text in main.tex. Where
+# the text says "must" the severity is an error. Softer severities for datasets
+# published earlier are listed under `existing_datasets`.
 
 schema_format: 1
-guideline_version: "1.0"
-status: draft
+guideline_version: "2.0"
+status: "22 December 2026"
 # The reference implementation the guideline was verified against; the checker
 # notes when the installed version is older (R22).
 reference_implementation:
   socialmixr: "0.7.0"
   contactsurveys: "0.2.0"
-title: "SOCRATES guidelines for data formatting, version 1.0 (draft)"
+title: "Guidelines for formatting social contact survey data, version 2.0"
 na_token: "NA"
 
 nametag:
@@ -34,7 +30,7 @@ nametag:
   pattern: '^[A-Z0-9]+_[0-9]{4}(_[A-Z0-9]+)*$'
   valid_pattern: '^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$'
   example: "DOE_2012_BELGIUM"
-  # Records published before the recommendation existed may keep their original
+  # Datasets published before the recommendation existed may keep their original
   # prefix, e.g. 2010_Willem_BELGIUM: reported as a note (R02, variant
   # legacy_prefix).
   legacy_pattern: '^[0-9]{4}_[A-Za-z0-9]+_[A-Za-z0-9]+(_[A-Za-z0-9]+)*$'
@@ -73,7 +69,7 @@ options:
   # Index-like first column names that indicate exported row names.
   rowname_column_names: ["", "X", "V1", "...1", "Unnamed: 0", "row.names",
                          "rownames", "row_names"]
-  # The dictionary in the published record is a spreadsheet. A CSV
+  # The dictionary in the published dataset is a spreadsheet. A CSV
   # dictionary is still read, so that the dictionary checks can run locally,
   # but it is an error in R01 (variant dictionary_format).
   dictionary_extensions: ["xlsx", "xls"]
@@ -142,7 +138,7 @@ files:
     entity: participant
     required: true
     key: part_id
-    description: "Participant-level information, one record per participant"
+    description: "Participant-level information, one row per participant"
     columns:
       - name: part_id
         type: id
@@ -154,11 +150,11 @@ files:
         type: id
         nullable: false   # A: hh_id never NA; hh_id = part_id if no household information
         common_mistakes: [household_id]
-        description: "Household identifier; never NA (use hh_id = part_id if no household information was collected)"
+        description: "Household identifier; never NA"
       - name: part_age_exact
         type: integer
         nullable: true
-        range: [0, 110]
+        range: [0, 120]
         range_rule: R10
         aliases: [part_age]
         common_mistakes: [participant_age]
@@ -166,17 +162,17 @@ files:
       - name: part_age_est_min
         type: integer
         nullable: true
-        range: [0, 110]
+        range: [0, 120]
         range_rule: R10
         description: "Lower bound of estimated age interval (inclusive); questionnaire category limit"
       - name: part_age_est_max
         type: integer
         nullable: true
-        range: [0, 110]
+        range: [0, 120]
         range_rule: R10
         description: "Upper bound of estimated age interval (exclusive; questionnaire category limit); NA for an open-ended category"
       - name: part_gender
-        type: string
+        type: code
         nullable: true
         enum: [F, M, O]
         common_mistakes: [participant_gender, part_sex]
@@ -204,7 +200,7 @@ files:
     entity: contact
     required: true
     key: cnt_id
-    description: "Contact-level information, one record per reported contact"
+    description: "Contact-level information, one row per reported contact"
     columns:
       - name: part_id
         type: id
@@ -215,13 +211,13 @@ files:
         type: id
         nullable: false
         unique: true
-        # Accepted legacy spelling (polymod, Flanders v1.2, CoMix). A record
+        # Accepted legacy spelling (polymod, Flanders v1.2, CoMix). A dataset
         # must use one spelling in all its files (R40).
         aliases: [cont_id]
         common_mistakes: [contact_id]
         description: "Contact identifier; primary key; links common and extra"
       - name: cnt_gender
-        type: string
+        type: code
         nullable: true
         enum: [F, M, O]
         common_mistakes: [cnt_sex]
@@ -229,20 +225,20 @@ files:
       - name: cnt_age_exact
         type: integer
         nullable: true
-        range: [0, 110]
+        range: [0, 120]
         range_rule: R10
         description: "Exact age of the contact in completed years, whole number; NA if not exact"
       - name: cnt_age_est_min
         type: integer
         nullable: true
-        range: [0, 110]
+        range: [0, 120]
         range_rule: R10
         common_mistakes: [cnt_age_l]
         description: "Lower bound of estimated contact age (inclusive); questionnaire category limit"
       - name: cnt_age_est_max
         type: integer
         nullable: true
-        range: [0, 110]
+        range: [0, 120]
         range_rule: R10
         common_mistakes: [cnt_age_r]
         description: "Upper bound of estimated contact age (exclusive; questionnaire category limit); NA for an open-ended category"
@@ -331,7 +327,7 @@ files:
     entity: household
     required: true
     key: hh_id
-    description: "Household-level information, one record per household"
+    description: "Household-level information, one row per household"
     columns:
       - name: hh_id
         type: id
@@ -374,7 +370,7 @@ files:
     entity: sday
     required: true
     key: part_id
-    description: "Survey-day information, one record per participant"
+    description: "Survey-day information, one row per participant"
     # No extra file: one row per participant, so further survey-day variables
     # go in this extra file (same key, part_id); R05 says so.
     extra_file: participant_extra
@@ -421,21 +417,36 @@ files:
         nullable: true
         required: false
         common_mistakes: [round, survey_round]
-        description: "Optional, recommended for panel and repeated studies. Wave or round of the record (e.g. 1, 2, 3 or W1); one part_id is one person in one wave on one diary day. The dictionary says what a wave is"
+        description: "Optional, recommended for panel and repeated studies. Wave or round of the row (e.g. 1, 2, 3 or W1); one part_id is one person in one wave on one diary day. The dictionary says what a wave is"
     foreign_keys:
       - column: part_id
         references: participant_common.part_id
         allow_na: false
 
-# Files that exist in a restricted record only. The checker flags them when
-# found in a public folder (R27); validation of their content (R28-R33) is
-# planned and meant to run locally.
+  participant_location:
+    suffix: "participant_location.csv"
+    kind: optional
+    entity: participant
+    required: false
+    key: part_id
+    description: "Location information about the participants, one row per part_id"
+    columns:
+      - name: part_id
+        type: id
+        nullable: false
+        unique: true
+        description: "Participant identifier"
+    foreign_keys:
+      - column: part_id
+        references: participant_common.part_id
+        allow_na: false
+
+# Not in the guideline text: a file named as restricted is flagged when it
+# sits in the dataset folder (R27).
 restricted_files:
-  geo_restricted:
-    suffix: "geo_restricted.csv"
-    description: "Optional restricted geography file; never public"
-    columns: [part_id, hh_id, zip_code, nis_code, municipality_name,
-              latitude, longitude, geo_reference_year, geo_review_status]
+  location_restricted:
+    suffix: "participant_location_restricted.csv"
+    description: "Restricted geography file; never public"
 
 dictionary:
   basename: "dictionary"
@@ -464,7 +475,7 @@ cross_column_rules:
       max: cnt_age_est_max
 
 record_hygiene:
-  # Files that are not part of the guideline set but belong in a record.
+  # Files that are not part of the guideline set but belong in a dataset.
   allowed_other_files: ["reference.json"]
   max_json_files: 1
 
@@ -476,15 +487,13 @@ privacy:
   geography_tokens_strict: [zip, zipcode, postal, postalcode, postcode, plz,
     address, street, lat, latitude, lon, lng, longitude, xcoord, ycoord,
     coord, coords, coordinates]
-  # Municipality-level tokens; also flagged (public files carry region and
-  # province only).
+  # Municipality-level tokens; also flagged (risk of reidentification).
   geography_tokens_declared: [municipality, city, town, nis, gemeente, commune,
     postcode_name]
-  # Direct identifiers: an error (R26 variant direct).
+  # Direct identifiers (R26 variant direct).
   identifier_tokens_direct: [firstname, lastname, surname, forename, email,
     phone, telephone, birthdate, birthday, dob, ssn, passport, iban]
-  # Ambiguous tokens (`school_name` is a place, `dayofweek_name` a label): a
-  # warning.
+  # Ambiguous tokens (`school_name` is a place, `dayofweek_name` a label).
   identifier_tokens: [name]
   # Whole-file names (tokens) that mark a restricted geography file.
   restricted_file_tokens: [geo, zip, zipcode, postcode, restricted,
@@ -516,14 +525,44 @@ manual_items:
     when_column: sday.wave
     prompt: "The dictionary states what a wave is (fixed round of the same panel, repeated multi-day measurement, or recruitment batch) and how `wave` relates to `panel_id`."
   - id: R25g
-    title: "Zenodo record content"
-    prompt: "The Zenodo record follows the conventions of the guideline (creators as persons with family and given name, title, publication date, version, references, open files, Social Contact Data community), its description and geographic scope are consistent with the data files, and contactsurveys::get_citation() returns a correct citation."
+    title: "Zenodo dataset content"
+    prompt: "The Zenodo dataset follows the conventions of the guideline (creators as persons with family and given name, title, publication date, version, references, open files, Social Contact Data community), its description and geographic scope are consistent with the data files, and contactsurveys::get_citation() returns a correct citation."
+
+# `check_contact_data(path, existing = TRUE)`: softer rules for datasets that
+# were published before this guideline version. An error stays an error only if
+# the data cannot be read or linked, for privacy, and for a table under another
+# file name; every other error becomes a warning. `notes` become notes. An entry
+# is a rule id (all its findings) or `rule.variant`.
+existing_datasets:
+  keep_errors: [R01.missing_main, R02, R04.default, R05.missing_key,
+    R06.no_key, R08.missing_key, R16, R17, R22, R35, R40]
+  notes: [R05.alias]
 
 decisions:
   # Choices of the guideline and where the schema encodes them (`where` shows
   # which key to edit). `status` is `decided` (settled on 2026-11-25, see the
   # `decision`) or `open`. Ids follow REVIEW_guidelines_vs_flanders2010.md;
   # `DATE` has no review id.
+  - id: MUST
+    status: decided
+    topic: "Severity of the requirements of the guideline"
+    decision: "Decided 2026-12-22: where the text says must, a finding is an error."
+    where: "rules.<id>.severity"
+  - id: EXISTING
+    status: decided
+    topic: "Datasets published before guideline 2.0"
+    decision: "Decided 2026-12-22: softer rules with existing = TRUE."
+    where: "existing_datasets"
+  - id: AGE
+    status: decided
+    topic: "Highest accepted age"
+    decision: "Decided 2026-12-22: 120 (0-120 for ages and age bounds)."
+    where: "files.<id>.columns[*_age_*].range"
+  - id: FILENAME
+    status: decided
+    topic: "Plural and other file names (contacts_common, household_common)"
+    decision: "Decided 2026-12-22: the content is checked and the file name is an error."
+    where: "files.<id>.file_aliases"
   - id: Q1
     status: open
     topic: "NAMETAG of surveys that share country and year (suffix rule; the two PLATO surveys)"
@@ -547,8 +586,8 @@ decisions:
   - id: Q4
     status: decided
     topic: "What is sday_id; weekday check severity"
-    decision: "sday_id is the date on which the diary or questionnaire was filled in; dayofweek is derived from it. No assigned-day column. The weekday check stays a warning."
-    where: "rules.R12.severities.weekday"
+    decision: "sday_id is the date on which the diary or questionnaire was filled in; dayofweek is derived from it. No assigned-day column. A dayofweek that differs from sday_id is an error (version 2.0: the columns must be consistent)."
+    where: "rules.R12"
   - id: DATE
     status: decided
     topic: "Date format"
@@ -577,7 +616,7 @@ decisions:
   - id: Q53
     status: decided
     topic: "Dictionary layout: header in row 1, fixed column names, type list, code = label"
-    decision: "One sheet per data file named like the file suffix; header variable | description | type | values in row 1 (notes on an INDEX or README sheet); types integer, numeric, string, boolean, date, code; values as `code = label`; dayofweek 0 = Sunday ... 6 = Saturday. The checker still reads other layouts and reports them as a note (R15 variants layout and type_word)."
+    decision: "One sheet per data file named like the file suffix; header variable | description | type | values in row 1 (notes on an INDEX or README sheet); types integer, numeric, string, boolean, code (no date type, version 2.0); values as `code = label`; dayofweek 0 = Sunday ... 6 = Saturday. The checker still reads other layouts and reports them as a warning (R15 variants layout and type_word)."
     where: "dictionary.fields; rules.R15.severities"
   - id: Q54
     status: decided
@@ -587,7 +626,7 @@ decisions:
   - id: Q32
     status: decided
     topic: "Boolean coding: TRUE/FALSE required, 0/1 is an error (Q32)"
-    decision: "As Q6; 0/1 is not allowed and an error (revised 2026-11-25; was a legacy warning). Published records that use 0/1 fail R08 until they are converted."
+    decision: "As Q6; 0/1 is not allowed and an error (revised 2026-11-25; was a legacy warning). Published datasets that use 0/1 fail R08 until they are converted."
     where: "types.boolean.values; types.boolean.legacy_values; rules.R08.severities.legacy_boolean"
   - id: Q34
     status: decided
@@ -607,7 +646,7 @@ decisions:
   - id: T1
     status: decided
     topic: "wave column (test datasets, 25 Nov 2026)"
-    decision: "Optional, recommended column wave in the survey-day file (sday), not in the participant extra file; one part_id is one person in one wave on one diary day; the dictionary defines the wave. Checker built; guideline text (main.tex) not yet updated."
+    decision: "Optional, recommended column wave in the survey-day file (sday), not in the participant extra file; one part_id is one person in one wave on one diary day; the dictionary defines the wave."
     where: "files.sday.columns[wave].required; manual item R25f"
   - id: Q14
     status: decided
@@ -617,13 +656,13 @@ decisions:
   - id: Q16
     status: decided
     topic: "Dictionary format (xlsx and/or long CSV)"
-    decision: ".xlsx/.xls following the Zenodo template in the public record; .csv only locally. Enforced (25 Nov 2026): a .csv dictionary is an R01 error (it is still read so the dictionary checks run). Other formats that are both human and machine readable can be considered in a future version."
+    decision: ".xlsx/.xls following the Zenodo template in the public dataset; .csv only locally. Enforced (25 Nov 2026): a .csv dictionary is an R01 error (it is still read so the dictionary checks run). Other formats that are both human and machine readable can be considered in a future version."
     where: "options.dictionary_extensions"
   - id: Q20
     status: decided
-    topic: "Public geography file NAMETAG_participants_city.csv"
-    decision: "Optional; part_region and part_province only. Municipality, NIS, ZIP and coordinates only in a restricted twin outside the record. Not yet encoded in the schema or the checker."
-    where: "(not yet encoded)"
+    topic: "Location file NAMETAG_participant_location.csv"
+    decision: "Version 2.0 (commit 510969f): location columns may sit in participant_extra or in NAMETAG_participant_location.csv, one row per part_id, with free columns such as part_postal_code, part_region, part_province."
+    where: "files.participant_location"
   - id: Q39
     status: open
     topic: "Sharded file names NAMETAG_participant_common_<part>.csv"
@@ -647,16 +686,16 @@ decisions:
   - id: PRIVACY
     status: decided
     topic: "Personal information in column names"
-    decision: "Checked 2026-11-25: direct identifiers (first/last name, e-mail, phone, birth date, ssn, passport, iban) are an error (R26 variant direct); the token name alone stays a warning (school_name, dayofweek_name); geography columns are an error (R27), value-based ZIP/coordinate guesses in other columns a warning."
+    decision: "Revised 2026-12-22: the guideline text does not require it, so identifier column names (R26) and a file named `restricted` in the dataset folder (R27) are warnings, as are geography columns (commit 510969f: be cautious)."
     where: "privacy.identifier_tokens_direct; privacy.identifier_tokens; rules.R26.severities.direct"
 
 rules:
   - id: R01
     class: A
     severity: error
-    severities: {unrecognised: warning}
+    severities: {unrecognised: note, file_name: warning}
     title: "Required files present and named NAMETAG_<name>; one participant_common and one contact_common file; dictionary is .xlsx/.xls; no CSV with another prefix"
-    ref: "main.tex sec. 2.1, 3, 4"
+    ref: "main.tex sec. 2.1, 2.2, 3"
   - id: R02
     class: A
     severity: error
@@ -666,72 +705,70 @@ rules:
   - id: R04
     class: A
     severity: error
-    title: "CSV format: UTF-8, comma, header, no row names, no empty cells"
+    title: "CSV format: UTF-8, comma, header, no row names, no empty cells, fields quoted only when necessary"
     ref: "main.tex sec. 2.3, 2.4"
   - id: R05
     class: A
     severity: error
-    severities: {order: error, extra: error, misplaced: error, misspelled: error, retired: error, alias: note}
+    severities: {}
     title: "Common files hold the required columns (optional ones may be absent), no others"
-    ref: "main.tex sec. 4"
+    ref: "main.tex sec. 3"
   - id: R06
     class: X
     severity: error
-    severities: {shared: warning}
-    title: "Extra files: same key set as common, no duplicated columns"
-    ref: "main.tex sec. 3, 4"
+    severities: {shared: error}
+    title: "Extra and location files: same keys, no common-file variables, no column in two files, panel_id in participant_extra"
+    ref: "main.tex sec. 3"
   - id: R07
     class: A
     severity: error
-    severities: {placeholder: warning}
     title: "Missing values only as NA, no placeholder codes"
     ref: "main.tex sec. 2.3"
   - id: R08
     class: A
     severity: error
     severities: {legacy_boolean: error}
-    title: "Column types (integer, numeric, string, boolean TRUE/FALSE)"
-    ref: "main.tex sec. 2.4, 4"
+    title: "Column types: booleans TRUE/FALSE, dates YYYYMMDD, whole ages, decimal point, also in extra columns"
+    ref: "main.tex sec. 2.4, 3"
   - id: R09
     class: A
     severity: error
     severities: {text: warning}
     title: "Enumerations and value ranges (a descriptive text in country is a warning)"
-    ref: "main.tex sec. 4"
+    ref: "main.tex sec. 3"
   - id: R10
     class: A
     severity: error
     severities: {empty_interval: warning}
-    title: "Age rules: exact xor interval, min < max (upper bound exclusive), 0-110"
-    ref: "main.tex sec. 4 (age encoding rules)"
+    title: "Age rules: exact xor interval, min < max (upper bound exclusive), 0-120"
+    ref: "main.tex sec. 2.4, 3.1"
   - id: R11
     class: H
     severity: warning
     title: "Age plausibility (share of missing ages)"
-    ref: "main.tex sec. 6"
+    ref: "main.tex sec. 3.1, 3.2"
   - id: R12
     class: A
     severity: error
-    severities: {weekday: warning}
     title: "Survey day: valid YYYYMMDD, day/month/year match, weekday"
-    ref: "main.tex sec. 4 (survey-day file)"
+    ref: "main.tex sec. 3.4"
   - id: R13
     class: A
     severity: error
     title: "Location logic: a contact has at least one TRUE location or all NA"
-    ref: "main.tex sec. 4 (contact common file)"
+    ref: "main.tex sec. 3.2"
   - id: R14
     class: X
     severity: error
     severities: {scheme: note}
-    title: "Category codes are covered by the dictionary"
-    ref: "main.tex sec. 4 (contact common file, dictionary)"
+    title: "Every code is explained in the dictionary"
+    ref: "main.tex sec. 3.2, 3.5"
   - id: R15
     class: X
     severity: error
-    severities: {phantom: warning, type: warning, layout: note, type_word: note, skipped: note}
-    title: "Dictionary documents every column with required fields"
-    ref: "main.tex sec. 4 (dictionary file)"
+    severities: {phantom: warning, type: warning, layout: warning, type_word: warning, order: warning, spacing: warning, skipped: note}
+    title: "Dictionary: every column of every file, layout, order, types and required statements"
+    ref: "main.tex sec. 3.5"
   - id: R16
     class: A
     severity: error
@@ -741,51 +778,51 @@ rules:
     class: X
     severity: error
     title: "Foreign-key integrity across files"
-    ref: "main.tex sec. 3"
+    ref: "main.tex sec. 2.2"
   - id: R18
     class: X
     severity: error
     severities: {zero_contacts: note}
     title: "Every participant has a survey-day row; zero-contact participants kept"
-    ref: "main.tex sec. 4 (survey-day file)"
+    ref: "main.tex sec. 3.1, 3.4"
   - id: R19
     class: X
     severity: warning
     title: "Household size is not smaller than participants per household"
-    ref: "main.tex sec. 4 (household common file)"
+    ref: "main.tex sec. 3.3"
   - id: R20
     class: X
     severity: warning
     severities: {summary: note}
     title: "Panel ids: one individual, distinct part_id per wave"
-    ref: "main.tex sec. 5"
+    ref: "main.tex sec. 2.5"
   - id: R41
     class: X
     severity: error
     title: "A part_id belongs to one panel_id only, in every file that carries it"
-    ref: "main.tex sec. 5"
+    ref: "main.tex sec. 2.5"
   - id: R42
     class: H
     severity: warning
     title: "Household size is plausible (not above max_plausible_hh_size)"
-    ref: "main.tex sec. 4 (household common file)"
+    ref: "main.tex sec. 3.3"
   - id: R43
     class: H
     severity: note
     severities: {location: warning}
     title: "Columns that are entirely NA (a whole location group NA is a warning)"
-    ref: "main.tex sec. 4"
+    ref: "main.tex sec. 3"
   - id: R44
     class: H
     severity: warning
     title: "Share of participants without a survey date (sday_id = NA)"
-    ref: "main.tex sec. 4 (survey-day file)"
+    ref: "main.tex sec. 3.4"
   - id: R45
     class: X
     severity: warning
     severities: {age: warning}
     title: "Panel ids: same individual keeps gender and a plausible age over time"
-    ref: "main.tex sec. 5"
+    ref: "main.tex sec. 2.5"
   # Content (plausibility) rules from the Flanders 2010 validation (V-checks). They start as
   # warnings: a rule is promoted to error only after it ran on several datasets without false
   # positives (see the incremental approach in dev/).
@@ -794,125 +831,84 @@ rules:
     severity: warning
     severities: {future: error, weekdays: note}
     title: "Survey dates are plausible (not in the future, not before min_survey_year); dayofweek filled when the date is known"
-    ref: "main.tex sec. 4 (survey-day file)"
+    ref: "main.tex sec. 3.4"
   - id: R47
     class: H
     severity: warning
     severities: {mixed: note}
     title: "Holiday indicator is filled when the date is known; one value per date unless calendars differ by region"
-    ref: "main.tex sec. 4 (survey-day file)"
+    ref: "main.tex sec. 3.4"
   - id: R48
     class: H
     severity: warning
     severities: {duplicated_diary: note}
     title: "Contact content: no work contacts of participants under min_work_contact_age; no diary that equals another diary"
-    ref: "main.tex sec. 4 (contact common file)"
+    ref: "main.tex sec. 3.2"
   - id: R21
     class: H
     severity: warning
     severities: {imputed: note}
     title: "Contact count plausibility"
-    ref: "main.tex sec. 6"
+    ref: "main.tex sec. 3.2"
   - id: R22
     class: A
     severity: error
     severities: {skipped: note}
     title: "socialmixr smoke test (load_survey, contact_matrix)"
-    ref: "main.tex sec. 6"
+    ref: "main.tex sec. 4"
   - id: R23
     class: A
-    severity: warning
+    severity: error
     title: "Imputation or aggregation is flagged"
-    ref: "main.tex sec. 4, appendix A"
+    ref: "main.tex sec. 3.2, appendix A"
   - id: R25
     class: M
     severity: manual
     title: "Convention-dependent decisions are documented"
-    ref: "main.tex sec. 6 (manual review)"
+    ref: "main.tex sec. 3, 5"
   - id: R26
     class: H
     severity: warning
-    severities: {direct: error}
-    title: "No personal identifiers among column names (direct identifiers: error; `name`: warning)"
-    ref: "main.tex sec. 6, 7"
+    severities: {direct: warning}
+    title: "No personal identifiers among column names"
+    ref: "main.tex sec. 3"
   - id: R27
     class: A
-    severity: error
-    severities: {coords_values: warning, zip_values: warning}
-    title: "Privacy scan: no ZIP, address or coordinates in the public record"
-    ref: "main.tex sec. 6, 7"
+    severity: warning
+    severities: {restricted_file: warning}
+    title: "Privacy scan: postal codes, addresses, coordinates, municipality or a restricted file in the dataset"
+    ref: "main.tex sec. 3"
   - id: R34
     class: X
     severity: warning
     severities: {json: error}
-    title: "Record hygiene: no CSV that socialmixr would merge unintentionally, at most one JSON"
-    ref: "main.tex sec. 3, 6"
+    title: "Dataset hygiene: no CSV that socialmixr would merge unintentionally, at most one JSON"
+    ref: "main.tex sec. 2.2"
   - id: R35
     class: A
     severity: error
     severities: {skipped: note, dictionary_csv: note}
     title: "Merge simulation: socialmixr load keeps row counts, no merge warnings"
-    ref: "main.tex sec. 6"
+    ref: "main.tex sec. 4"
   - id: R36
     class: A
     severity: error
-    severities: {title_content: warning, creators_name: warning, version: warning, doi: warning, references: note, license_other: note, keywords: note, affiliation: note, nametag_creator: note}
+    severities: {title_content: error, creators_name: error, version: error, doi: warning, references: note, license_other: note, keywords: note, affiliation: note, nametag_creator: note}
     title: "Zenodo metadata: NAMETAG_reference.json of a downloaded record, or check_zenodo_record(); no finding for a local folder without it"
-    ref: "main.tex sec. 7"
+    ref: "main.tex sec. 5"
   - id: R37
     class: A
     severity: error
     planned: true
     title: "Silent-failure columns exist under exact names (currently covered by R05)"
-    ref: "main.tex sec. 4"
+    ref: "main.tex sec. 3"
   - id: R40
     class: X
     severity: error
-    title: "One spelling of the contact ID (cnt_id or legacy cont_id) per record"
-    ref: "main.tex sec. 2.2"
-  - id: R38
-    class: X
-    severity: error
-    title: "Identifier type is the same in every file (integer or string)"
+    title: "One spelling of the contact ID (cnt_id or legacy cont_id) per dataset"
     ref: "main.tex sec. 2.2"
   - id: R39
     class: A
     severity: error
     title: "Silent-wrong-result values beyond R08-R10 (diary_weight numeric, no NA)"
-    ref: "main.tex sec. 6, appendix A"
-  - id: R28
-    class: X
-    severity: error
-    planned: true
-    title: "Restricted geography file: one row per part_id, keys match"
-    ref: "main.tex sec. 6"
-  - id: R29
-    class: A
-    severity: error
-    planned: true
-    title: "ZIP format (BE: four digits, 1000-9992, string)"
-    ref: "main.tex sec. 6"
-  - id: R30
-    class: X
-    severity: error
-    planned: true
-    title: "ZIP and municipality consistent with the reference list"
-    ref: "main.tex sec. 6"
-  - id: R31
-    class: X
-    severity: warning
-    planned: true
-    title: "Household members share ZIP/municipality"
-    ref: "main.tex sec. 6"
-  - id: R32
-    class: X
-    severity: error
-    planned: true
-    title: "No unreviewed geography status left"
-    ref: "main.tex sec. 6"
-  - id: R33
-    class: X
-    severity: warning
-    planned: true
-    title: "Geography consistent with declared region"
-    ref: "main.tex sec. 6"
+    ref: "main.tex sec. appendix A"

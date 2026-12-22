@@ -11,7 +11,7 @@ use_template(path, nametag, schema = "latest")
 
 \item{nametag}{NAMETAG used as file name prefix.}
 
-\item{schema}{Either a bundled guideline version (\code{"latest"}, \code{"1.0"}) or
+\item{schema}{Either a bundled guideline version (\code{"latest"}, \code{"2.0"}) or
 the path to a schema YAML file. A path lets you try a modified schema,
 for example with a different severity or an open decision resolved
 differently.}
@@ -21,8 +21,8 @@ The written file paths, invisibly.
 }
 \description{
 Writes the required common files with the correct header and no rows, plus
-a long-format dictionary skeleton pre-filled with the common variables and
-their descriptions. Fill the files, then run \code{\link[=check_contact_data]{check_contact_data()}}.
+a dictionary (\code{.xlsx}) pre-filled with the common variables and their
+descriptions. Fill the files, then run \code{\link[=check_contact_data]{check_contact_data()}}.
 }
 \examples{
 dir <- withr::local_tempdir()

@@ -8,7 +8,7 @@ rule_r01 <- function(ctx) {
       spec <- schema$files[[id]]
       if (isTRUE(spec$required) && !has_table(ctx, id)) {
         out[[length(out) + 1]] <- finding(
-          "R01", file = id,
+          "R01", variant = missing_variant(id), file = id,
           message = paste0("Required table `", id, "` was not supplied.")
         )
       }
@@ -19,7 +19,7 @@ rule_r01 <- function(ctx) {
   tag <- ctx$nametag
   if (is.na(tag)) {
     return(finding(
-      "R01",
+      "R01", variant = "missing_main",
       message = paste0(
         "No file name ends with a known suffix (e.g. `_participant_common.csv`, ",
         "`_contact_common.csv`, `_hh_common.csv`, `_sday.csv`), so the NAMETAG ",
@@ -54,8 +54,8 @@ rule_r01 <- function(ctx) {
         "More than one ", type, " common file. `socialmixr::load_survey()` ",
         "stacks every file whose name matches `_", type, "s?_common*.csv` into ",
         "one table, so a second file adds duplicated or mixed rows. Keep ",
-        "exactly one `", tag, "_", type, "_common.csv` per record (merge the ",
-        "files, or move the extra ones out of the record)."
+        "exactly one `", tag, "_", type, "_common.csv` per dataset (merge the ",
+        "files, or move the extra ones out of the dataset)."
       )
     )
   }
@@ -64,7 +64,7 @@ rule_r01 <- function(ctx) {
     expected <- paste0(tag, "_", spec$suffix)
     if (isTRUE(spec$required) && !id %in% names(ctx$file_names)) {
       out[[length(out) + 1]] <- finding(
-        "R01", file = expected,
+        "R01", variant = missing_variant(id), file = expected,
         message = paste0("Required file `", expected, "` is missing.")
       )
     }
@@ -127,11 +127,11 @@ rule_r01 <- function(ctx) {
         "R01", file = dict,
         message = paste0(
           "The dictionary is a `.", ext, "` file. The dictionary in the ",
-          "published record must be a spreadsheet (",
+          "published dataset must be a spreadsheet (",
           paste0("`.", unlist(schema$options$dictionary_extensions), "`",
                  collapse = " or "),
           "). A `.csv` dictionary is read here so that the other checks can ",
-          "run, but it must not be part of the record."
+          "run, but it must not be part of the dataset."
         )
       )
     }
@@ -142,9 +142,25 @@ rule_r01 <- function(ctx) {
         "R01", file = file,
         message = paste0(
           "File name does not start with the NAMETAG `", tag, "` (it seems to ",
-          "belong to another record) and the file is not part of the ",
+          "belong to another dataset) and the file is not part of the ",
           "guideline file set."
         )
+      )
+      next
+    }
+    if (is_sday_extra(ctx, file)) {
+      out[[length(out) + 1]] <- finding(
+        "R01", variant = "sday_extra", file = file,
+        message = paste0("The survey day file has no extra file: move its ",
+                         "variables to `", tag, "_participant_extra.csv`.")
+      )
+      next
+    }
+    if (is_dictionary_csv(ctx, file)) {
+      out[[length(out) + 1]] <- finding(
+        "R01", variant = "dictionary_csv", file = file,
+        message = paste0("A `.csv` dictionary must not be part of the ",
+                         "published dataset: remove it.")
       )
       next
     }
@@ -159,6 +175,15 @@ rule_r01 <- function(ctx) {
     )
   }
   bind_findings(out)
+}
+
+# Without participants or contacts there is nothing to analyse
+missing_variant <- function(id) {
+  if (id %in% c("participant_common", "contact_common")) {
+    "missing_main"
+  } else {
+    "default"
+  }
 }
 
 # CSV files beyond the expected one that socialmixr would treat as a
@@ -218,7 +243,7 @@ rule_r02 <- function(ctx) {
     return(finding(
       "R02", variant = "legacy_prefix",
       message = paste0(
-        "NAMETAG `", tag, "` starts with the year. Accepted for records ",
+        "NAMETAG `", tag, "` starts with the year. Accepted for datasets ",
         "published before the recommendation; new submissions use e.g. `",
         nt$example, "`."
       )
@@ -252,13 +277,29 @@ rule_r04 <- function(ctx) {
       next
     }
     problems <- format_problems(info, ctx, id, rownames_ids)
-    out <- c(out, lapply(problems, function(message) {
-      finding("R04", file = file, message = message)
-    }))
+    # names mark the problems that do not stop the file from being read
+    variants <- ifelse(names(problems) == "minor", "minor", "default")
+    out <- c(out, Map(function(message, variant) {
+      finding("R04", variant = variant, file = file, message = message)
+    }, unname(problems), variants))
+    if (length(info$quoted) > 0) {
+      rows <- info$quoted[info$quoted > 1] - 1L
+      out[[length(out) + 1]] <- finding(
+        "R04", variant = "quoting", file = file, n_fail = length(rows),
+        n_total = info$n_rows, rows = rows,
+        message = paste0(
+          "Fields are quoted without need",
+          if (1L %in% info$quoted) " (also in the header)",
+          ": quote only values with a comma, quote or line break; booleans ",
+          "are never quoted."
+        )
+      )
+    }
     for (column in names(info$blank)) {
       rows <- info$blank[[column]]
       out[[length(out) + 1]] <- finding(
-        "R04", file = file, column = column, n_fail = length(rows),
+        "R04", variant = "minor", file = file, column = column,
+        n_fail = length(rows),
         n_total = info$n_rows, rows = rows,
         message = paste0(
           "Empty or whitespace-only cells; write `NA` for missing values."
@@ -273,28 +314,28 @@ rule_r04 <- function(ctx) {
 format_problems <- function(info, ctx, id, rownames_ids) {
   problems <- character()
   if (length(info$parse_warnings) > 0) {
-    problems <- c(problems, paste0(
+    problems <- c(problems, default = paste0(
       "Problem while reading the file (inconsistent number of fields or ",
       "quoting?): ", info$parse_warnings[1]
     ))
   }
   if (!info$utf8) {
-    problems <- c(problems,
+    problems <- c(problems, default =
                   "The file is not valid UTF-8 (probably Latin-1). Save it as UTF-8.")
   }
   if (info$bom) {
-    problems <- c(problems,
+    problems <- c(problems, minor =
                   "The file starts with a byte-order mark (BOM); save without BOM.")
   }
   if (!identical(info$delimiter, ",")) {
-    problems <- c(problems, paste0(
+    problems <- c(problems, default = paste0(
       "The delimiter is not a comma (found `",
       gsub("\t", "\\t", info$delimiter, fixed = TRUE), "`)."
     ))
   }
   header <- info$header
   if (anyDuplicated(header) > 0) {
-    problems <- c(problems, paste0(
+    problems <- c(problems, default = paste0(
       "Duplicated column names: ",
       collapse_names(unique(header[duplicated(header)]))
     ))
@@ -302,13 +343,13 @@ format_problems <- function(info, ctx, id, rownames_ids) {
   own_columns <- schema_column_names(ctx$schema, id)
   if (length(header) > 0 && header[1] %in% rownames_ids &&
         !header[1] %in% own_columns) {
-    problems <- c(problems, paste0(
+    problems <- c(problems, minor = paste0(
       "The first column `", header[1],
       "` looks like exported row names or an index column."
     ))
   }
   if (info$n_rows == 0 && identical(ctx$schema$files[[id]]$kind, "common")) {
-    problems <- c(problems, "The file has a header but no data rows.")
+    problems <- c(problems, minor = "The file has a header but no data rows.")
   }
   problems
 }
@@ -316,7 +357,7 @@ format_problems <- function(info, ctx, id, rownames_ids) {
 rule_r05 <- function(ctx) {
   schema <- ctx$schema
   out <- list()
-  for (id in schema_ids(schema, "common")) {
+  for (id in schema_ids(schema, c("common", "optional"))) {
     if (!has_table(ctx, id)) next
     all_columns <- schema_column_names(schema, id)
     required <- schema_column_names(schema, id, required_only = TRUE)
@@ -324,31 +365,38 @@ rule_r05 <- function(ctx) {
     file <- file_label(ctx, id)
     missing <- setdiff(required, actual)
     extra <- setdiff(actual, all_columns)
-    if (length(missing) > 0) {
-      hints <- vapply(missing, function(col) {
+    keys <- c(schema_key(schema, id),
+              vapply(schema$files[[id]]$foreign_keys %||% list(),
+                     function(fk) fk$column, character(1)))
+    for (group in list(intersect(missing, keys), setdiff(missing, keys))) {
+      if (length(group) == 0) next
+      hints <- vapply(group, function(col) {
         spec <- schema_column(schema, id, col)
         found <- intersect(unlist(spec$common_mistakes), actual)
         if (length(found) == 0) found <- similar_name(col, extra)
         if (length(found) == 0) "" else paste0(" (found `", found[1], "`)")
       }, character(1))
       out[[length(out) + 1]] <- finding(
-        "R05", file = file, n_fail = length(missing),
-        n_total = length(required),
+        "R05", variant = if (group[1] %in% keys) "missing_key" else "default",
+        file = file, n_fail = length(group), n_total = length(required),
         message = paste0(
           "Missing required column(s): ",
-          paste0("`", missing, "`", hints, collapse = ", "),
+          paste0("`", group, "`", hints, collapse = ", "),
           ". Columns that were not collected must still be present, filled ",
           "with `NA`."
         )
       )
     }
-    out <- c(out, extra_column_findings(ctx, id, extra, file))
+    # the location file may hold any further column
+    if (identical(schema$files[[id]]$kind, "common")) {
+      out <- c(out, extra_column_findings(ctx, id, extra, file))
+    }
     for (canonical in names(ctx$renamed[[id]])) {
       out[[length(out) + 1]] <- finding(
         "R05", variant = "alias", file = file, column = canonical,
         message = paste0("`", ctx$renamed[[id]][[canonical]], "` is the ",
                          "legacy spelling of `", canonical, "`; accepted, ",
-                         "but use one spelling in all files of the record.")
+                         "but use one spelling in all files of the dataset.")
       )
     }
     ordered <- identical(schema$options$column_order, "strict")
@@ -441,8 +489,8 @@ extra_column_findings <- function(ctx, id, extra, file) {
            "`; remove columns that are not needed.")
   }
   add("extra", rest, paste0(
-    "Column(s) not in the common file specification: ", collapse_names(rest),
-    ". ", where
+    "Column(s) not in the common file specification: ",
+    collapse_names(rest), ". ", where
   ))
   out
 }
@@ -461,6 +509,47 @@ similar_name <- function(name, candidates) {
   candidates[same | close]
 }
 
+# The location file must not repeat variables of the common files
+location_column_findings <- function(ctx) {
+  id <- "participant_location"
+  if (!has_table(ctx, id)) {
+    return(list())
+  }
+  common <- unlist(lapply(schema_ids(ctx$schema, "common"), function(other) {
+    schema_column_names(ctx$schema, other)
+  }))
+  misplaced <- setdiff(intersect(names(ctx$tables[[id]]), common), "part_id")
+  if (length(misplaced) == 0) {
+    return(list())
+  }
+  list(finding(
+    "R06", variant = "common_variable", file = file_label(ctx, id),
+    n_fail = length(misplaced),
+    message = paste0("Column(s) ", collapse_names(misplaced), " are ",
+                     "variables of a common file: remove them here.")
+  ))
+}
+
+# panel_id must be provided in the participant extra file
+panel_id_findings <- function(ctx) {
+  if (has_column(ctx, "participant_extra", "panel_id")) {
+    return(list())
+  }
+  has <- vapply(ctx$tables, function(tab) "panel_id" %in% names(tab),
+                logical(1))
+  if (!any(has)) {
+    return(list())
+  }
+  list(finding(
+    "R06", variant = "panel_id",
+    file = paste(vapply(names(ctx$tables)[has], function(id) {
+      file_label(ctx, id)
+    }, character(1)), collapse = ", "),
+    column = "panel_id",
+    message = "`panel_id` must be provided in the participant extra file."
+  ))
+}
+
 rule_r06 <- function(ctx) {
   schema <- ctx$schema
   out <- list()
@@ -472,7 +561,7 @@ rule_r06 <- function(ctx) {
     file <- file_label(ctx, id)
     if (!key %in% names(extra)) {
       out[[length(out) + 1]] <- finding(
-        "R06", file = file, column = key,
+        "R06", variant = "no_key", file = file, column = key,
         message = paste0("The extra file has no key column `", key, "`.")
       )
       next
@@ -495,7 +584,7 @@ rule_r06 <- function(ctx) {
           "R06", file = file, column = key, n_fail = only_common,
           n_total = length(common_keys),
           message = paste0(
-            "Records of the common file have no row in the extra file; the ",
+            "Rows of the common file have no row in the extra file; the ",
             "files must match one-to-one."
           )
         )
@@ -514,11 +603,31 @@ rule_r06 <- function(ctx) {
         )
       }
     }
+    # variables defined in a common file (country, hh_size, sday dates, ...);
+    # those of the extra file's own common file are reported above
+    common_variables <- unique(unlist(lapply(schema_ids(schema, "common"),
+                                             function(other) {
+                                               schema_column_names(schema, other)
+                                             })))
+    misplaced <- setdiff(intersect(names(extra), common_variables), key)
+    if (has_table(ctx, common_id)) {
+      misplaced <- setdiff(misplaced, names(ctx$tables[[common_id]]))
+    }
+    if (length(misplaced) > 0) {
+      out[[length(out) + 1]] <- finding(
+        "R06", variant = "common_variable", file = file,
+        n_fail = length(misplaced),
+        message = paste0(
+          "Column(s) ", collapse_names(misplaced), " are variables of a ",
+          "common file and must not be in an extra file: move them."
+        )
+      )
+    }
     others <- setdiff(names(ctx$tables), c(id, common_id))
     shared_with <- list()
     for (other in others) {
       shared <- setdiff(intersect(names(extra), names(ctx$tables[[other]])),
-                        key)
+                        c(key, common_variables))
       if (length(shared) > 0) {
         shared_with[[other]] <- shared
       }
@@ -537,5 +646,6 @@ rule_r06 <- function(ctx) {
       )
     }
   }
+  out <- c(out, location_column_findings(ctx), panel_id_findings(ctx))
   bind_findings(out)
 }

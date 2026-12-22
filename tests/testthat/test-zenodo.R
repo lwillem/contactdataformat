@@ -38,6 +38,15 @@ test_that("a local folder without reference file gets no R36 finding", {
   expect_clean(report)
 })
 
+test_that("a numeric version is accepted with or without v", {
+  for (version in c("v1.0", "1.0", "2")) {
+    reference <- good_reference()
+    reference$note <- list(paste("Version", version))
+    report <- check_zenodo_record(reference, quiet = TRUE)
+    expect_false("R36" %in% hits(report, "error"), info = version)
+  }
+})
+
 test_that("R36 checks the reference file of a downloaded folder", {
   dir <- survey_dir()
   write_reference(dir, good_reference())
@@ -47,18 +56,19 @@ test_that("R36 checks the reference file of a downloaded folder", {
   bad <- good_reference()
   bad$title <- list("DOE_2012_BELGIUM v1.0")
   bad$author <- list("Jane Doe", "John Smith")
-  bad$note <- list("Version 1.2")
+  bad$note <- list("Version second")
   bad$doi <- list()
   write_reference(dir, bad)
   report <- check_contact_data(dir, quiet = TRUE)
   r36 <- only_rule(report, "R36")
-  expect_true(all(c("warning") %in% r36$severity))
+  expect_true(all(c("error", "warning") %in% r36$severity))
   expect_true(any(grepl("version number or a NAMETAG", r36$message)))
   expect_true(any(grepl("Family name, Given names", r36$message)))
-  expect_true(any(grepl("does not follow the scheme", r36$message)))
+  expect_true(any(grepl("is not numeric", r36$message)))
   expect_true(any(grepl("DOI is missing", r36$message)))
-  # warnings do not block the record
-  expect_true(report$passed)
+  # required fields are errors; an existing dataset only gets warnings
+  expect_false(report$passed)
+  expect_true(check_contact_data(dir, existing = TRUE, quiet = TRUE)$passed)
 
   missing <- list(note = list("Version v1.0"))
   write_reference(dir, missing)
@@ -77,13 +87,13 @@ test_that("check_zenodo_record checks a record and a reference file", {
   bad$metadata$license <- list(id = "cc-by-nc-4.0")
   bad$metadata$access_right <- "restricted"
   bad$metadata$creators <- list(list(name = "Some Institute"))
-  bad$metadata$version <- "1.0"
+  bad$metadata$version <- "final"
   bad$files <- list()
   report <- check_zenodo_record(bad, quiet = TRUE)
   messages <- as.data.frame(report)$message
   expect_equal(report$status, "MANDATORY UPDATES NEEDED")
   for (pattern in c("must be Dataset", "Social Contact Data", "CC BY",
-                    "must be open", "not in the form", "does not follow the scheme",
+                    "must be open", "not in the form", "is not numeric",
                     "no files")) {
     expect_true(any(grepl(pattern, messages)), info = pattern)
   }

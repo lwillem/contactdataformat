@@ -1,4 +1,4 @@
-# Record hygiene and identifier consistency: R34, R38, R39 -----------------------
+# Dataset hygiene and identifier consistency: R34, R39, R40 -------------------
 
 # Columns that appear in any table that socialmixr treats as a main table or
 # merges into one
@@ -75,44 +75,10 @@ rule_r34 <- function(ctx) {
                                             unlist(hygiene$allowed_other_files))),
                           collapse = ", "),
       message = paste0(
-        "More than ", hygiene$max_json_files, " JSON file(s) in the record: ",
+        "More than ", hygiene$max_json_files, " JSON file(s) in the dataset: ",
         "socialmixr takes the first `.json` as the citation reference."
       )
     )
-  }
-  bind_findings(out)
-}
-
-# Storage class of an identifier column: "integer" or "string"
-id_class <- function(x) {
-  x <- x[!is.na(x)]
-  if (length(x) == 0) {
-    return(NA_character_)
-  }
-  if (all(matches(x, "^-?[0-9]+$"))) "integer" else "string"
-}
-
-rule_r38 <- function(ctx) {
-  out <- list()
-  keys <- c("part_id", "hh_id", schema_key(ctx$schema, "contact_common"))
-  for (key in keys) {
-    classes <- list()
-    for (id in names(ctx$tables)) {
-      if (key %in% names(ctx$tables[[id]])) {
-        classes[[id]] <- id_class(ctx$tables[[id]][[key]])
-      }
-    }
-    classes <- Filter(Negate(is.na), classes)
-    if (length(unique(unlist(classes))) > 1) {
-      detail <- paste0(names(classes), " (", unlist(classes), ")",
-                       collapse = ", ")
-      out[[length(out) + 1]] <- finding(
-        "R38", column = key,
-        message = paste0("`", key, "` has a different type in different ",
-                         "files: ", detail, ". Use one type everywhere ",
-                         "(integer or string).")
-      )
-    }
   }
   bind_findings(out)
 }
@@ -145,7 +111,7 @@ rule_r39 <- function(ctx) {
   bind_findings(out)
 }
 
-# One spelling of a key per record: an extra file that spells the key
+# One spelling of a key per dataset: an extra file that spells the key
 # differently from its common file shares only other columns with it, so
 # socialmixr silently drops the extra columns.
 rule_r40 <- function(ctx) {
@@ -170,7 +136,7 @@ rule_r40 <- function(ctx) {
         message = paste0(
           "The key is spelled `", in_common, "` in ", file_label(ctx, common),
           " but `", in_extra, "` in ", file_label(ctx, id),
-          ". Use one spelling per record, otherwise socialmixr cannot join ",
+          ". Use one spelling per dataset, otherwise socialmixr cannot join ",
           "the two files and silently drops the extra columns."
         )
       )

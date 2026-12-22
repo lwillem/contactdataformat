@@ -23,7 +23,7 @@ schema_files <- function() {
 
 #' Read a schema
 #'
-#' @param schema Either a bundled guideline version (`"latest"`, `"1.0"`) or
+#' @param schema Either a bundled guideline version (`"latest"`, `"2.0"`) or
 #'   the path to a schema YAML file. A path lets you try a modified schema,
 #'   for example with a different severity or an open decision resolved
 #'   differently.
@@ -148,7 +148,7 @@ schema_ids <- function(schema, kind = NULL) {
   if (is.null(kind)) {
     return(ids)
   }
-  ids[purrr::map_chr(schema$files, "kind") == kind]
+  ids[purrr::map_chr(schema$files, "kind") %in% kind]
 }
 
 # Key column of a file id (extras use the key of their common file)
@@ -160,10 +160,24 @@ schema_key <- function(schema, id) {
   spec$key
 }
 
-severity_of <- function(schema, rule_id, variant = "default") {
+severity_of <- function(schema, rule_id, variant = "default",
+                        existing = FALSE) {
   rule <- schema_rule(schema, rule_id)
   if (is.null(rule)) {
     return("error")
   }
-  rule$severities[[variant]] %||% rule$severity
+  severity <- rule$severities[[variant]] %||% rule$severity
+  if (!existing) {
+    return(severity)
+  }
+  keys <- c(rule_id, paste0(rule_id, ".", variant))
+  softer <- schema$existing_datasets
+  if (any(keys %in% unlist(softer$notes))) {
+    return("note")
+  }
+  if (identical(severity, "error") &&
+        !any(keys %in% unlist(softer$keep_errors))) {
+    return("warning")
+  }
+  severity
 }

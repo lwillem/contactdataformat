@@ -120,7 +120,7 @@ rule_r35 <- function(ctx) {
         message = paste0(
           "socialmixr tries to merge the CSV dictionary and warns ",
           "(harmless, but noisy). The guideline dictionary is a spreadsheet (`.xlsx`/`.xls`); ",
-          "prefer it in the public record."
+          "prefer it in the public dataset."
         )
       )
     }

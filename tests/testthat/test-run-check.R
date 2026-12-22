@@ -4,7 +4,6 @@ write_two_datasets <- function(env = parent.frame()) {
     dir.create(file.path(root, tag))
     tables <- valid_survey(10)
     write_survey(tables, file.path(root, tag), tag)
-    dictionary_to_xlsx(file.path(root, tag), tables$dictionary, tag)
   }
   root
 }

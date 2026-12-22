@@ -12,6 +12,7 @@ check_tables(
   participant_extra = NULL,
   contact_extra = NULL,
   hh_extra = NULL,
+  participant_location = NULL,
   dictionary = NULL,
   nametag = NULL,
   schema = "latest",
@@ -25,16 +26,19 @@ which case the rule for the missing required table reports it.}
 
 \item{participant_extra, contact_extra, hh_extra}{Optional extra tables.}
 
+\item{participant_location}{Optional data frame with \code{part_id} and
+location columns such as \code{part_postal_code} or \code{part_region}.}
+
 \item{dictionary}{Optional data frame in long format with columns \code{file},
 \code{variable}, \code{description}, \code{type} and \code{values}.}
 
 \item{nametag}{NAMETAG (file name prefix). Inferred from the file names when
 \code{NULL}.}
 
-\item{schema}{Bundled guideline version (\code{"latest"}, \code{"1.0"}) or path to a
+\item{schema}{Bundled guideline version (\code{"latest"}, \code{"2.0"}) or path to a
 schema YAML file, see \code{\link[=read_schema]{read_schema()}}.}
 
-\item{...}{Passed on to the checker: \code{rules}, \code{skip}, \code{waive}, \code{quiet},
+\item{...}{Passed on to the checker: \code{existing}, \code{rules}, \code{skip}, \code{waive}, \code{quiet},
 \code{stop_on_error}.}
 }
 \value{

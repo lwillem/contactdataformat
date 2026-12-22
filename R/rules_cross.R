@@ -8,26 +8,29 @@ dictionary_type_class <- function(x) {
                "number")) {
     return("numeric")
   }
-  if (x %in% c("string", "character", "text", "char")) return("string")
+  # other words for text; they get the type_word note only
+  if (x %in% c("string", "character", "text", "char", "date", "id",
+               "identifier")) {
+    return("string")
+  }
   if (x %in% c("boolean", "logical", "bool")) return("boolean")
-  if (x %in% c("date")) return("date")
   if (x %in% c("code", "categorical", "factor", "category")) return("code")
-  if (x %in% c("id", "identifier")) return("id")
   NA_character_
 }
 
-# Dictionary types that are compatible with a schema type
+# Dictionary types that are compatible with a schema type. Identifiers, dates
+# and codes written as digits are still `string` or `code` (main.tex sec. 1).
 compatible_types <- function(schema_type) {
   switch(
     schema_type,
-    integer = c("integer"),
-    count_or_category = c("integer", "string", "code"),
+    integer = "integer",
+    count_or_category = c("integer", "string"),
     numeric = c("numeric", "integer"),
     string = c("string", "code"),
-    boolean = c("boolean", "integer"),  # integer: legacy 0/1 coding (R08 reports it)
-    id = c("id", "string", "integer", "code"),
-    code = c("code", "string", "integer", "id"),
-    date_yyyymmdd = c("string", "date", "integer", "code"),
+    boolean = "boolean",
+    id = "string",
+    code = c("code", "string"),
+    date_yyyymmdd = "string",
     schema_type
   )
 }
@@ -59,7 +62,8 @@ rule_r15 <- function(ctx) {
     )
   }
   data <- dict$data
-  out <- c(out, dictionary_layout_findings(ctx, dict, file))
+  out <- c(out, dictionary_layout_findings(ctx, dict, file),
+           dictionary_content_findings(ctx, file))
   for (id in names(ctx$tables)) {
     columns <- names(ctx$tables[[id]])
     entries <- data[data$file == id, , drop = FALSE]
@@ -148,7 +152,7 @@ dictionary_layout_findings <- function(ctx, dict, file) {
       )
     )
   }
-  recommended <- c("integer", "numeric", "string", "boolean", "date", "code")
+  recommended <- c("integer", "numeric", "string", "boolean", "code")
   data <- dict$data
   words <- tolower(sub("^([A-Za-z]+).*$", "\\1", trimws(data$type)))
   words <- words[!is.na(data$type) & data$file %in% known]
@@ -180,7 +184,7 @@ rule_r16 <- function(ctx) {
             message = paste0("Duplicated `", column, "` values; it must be ",
                              "unique."))
   }
-  for (id in schema_ids(schema, "common")) {
+  for (id in schema_ids(schema, c("common", "optional"))) {
     for (spec in schema_columns(schema, id)) {
       if (isTRUE(spec$unique)) {
         out[[length(out) + 1]] <- check_unique(id, spec$name)
@@ -272,7 +276,7 @@ rule_r19 <- function(ctx) {
     "R19", file = file_label(ctx, "hh_common"), column = "hh_size",
     n_fail = length(bad), n_total = length(hh_id), rows = bad,
     message = paste0(
-      "`hh_size` is smaller than the number of participant records of the ",
+      "`hh_size` is smaller than the number of participants of the ",
       "household; correct `hh_size` or document the exception."
     )
   )
@@ -305,7 +309,7 @@ rule_r20 <- function(ctx) {
         n_total = length(records),
         message = sprintf(
           paste0("panel_id: %d individual(s), %d with more than one ",
-                 "part_id (records per individual: median %s, maximum %d)."),
+                 "part_id (part_id per individual: median %s, maximum %d)."),
           length(records), sum(records > 1),
           format(stats::median(records)), max(records)
         )
@@ -329,7 +333,7 @@ rule_r20 <- function(ctx) {
       "R20", file = file_label(ctx, "participant_extra"), column = "panel_id",
       n_fail = length(dup), n_total = length(panel), rows = dup,
       message = paste0(
-        "The same `panel_id` has several `part_id` records on the same ",
+        "The same `panel_id` has several `part_id` values on the same ",
         "survey day; each survey occasion of an individual needs its own day."
       )
     )
@@ -337,7 +341,7 @@ rule_r20 <- function(ctx) {
   bind_findings(out)
 }
 
-# R45: the records of one panel_id are one person ---------------------------
+# R45: the rows of one panel_id are one person ---------------------------
 
 rule_r45 <- function(ctx) {
   pc <- panel_columns(ctx)
@@ -362,7 +366,7 @@ rule_r45 <- function(ctx) {
         n_total = length(n_gender), rows = which(pc$panel %in% multi),
         message = paste0(
           length(multi), " `panel_id` value(s) have more than one `part_gender` ",
-          "over their records: one `panel_id` must be one individual."
+          "over their rows: one `panel_id` must be one individual."
         )
       )
     }

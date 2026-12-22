@@ -11,6 +11,7 @@ check_contact_data(
   rules = NULL,
   skip = NULL,
   waive = NULL,
+  existing = FALSE,
   smoke_test = FALSE,
   quiet = FALSE,
   stop_on_error = FALSE
@@ -22,7 +23,7 @@ check_contact_data(
 \item{nametag}{NAMETAG (file name prefix). Inferred from the file names when
 \code{NULL}.}
 
-\item{schema}{Bundled guideline version (\code{"latest"}, \code{"1.0"}) or path to a
+\item{schema}{Bundled guideline version (\code{"latest"}, \code{"2.0"}) or path to a
 schema YAML file, see \code{\link[=read_schema]{read_schema()}}.}
 
 \item{rules}{Character vector of rule ids to run. All rules when \code{NULL}.}
@@ -32,6 +33,11 @@ schema YAML file, see \code{\link[=read_schema]{read_schema()}}.}
 \item{waive}{Named character vector: names are rule ids, values are the
 reasons (required). Waived findings stay in the report with severity
 \code{"waived"} and do not affect the status.}
+
+\item{existing}{If \code{TRUE}, apply the softer rules for a dataset that was
+published before this guideline version: an error remains only where the
+data cannot be read or linked. New submissions are
+checked with \code{FALSE} (the default).}
 
 \item{smoke_test}{If \code{TRUE}, also run rule R22: load the files with
 \code{socialmixr::load_survey()} and compute a small contact matrix. Needs the

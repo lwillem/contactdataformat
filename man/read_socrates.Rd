@@ -12,7 +12,7 @@ read_socrates(path, nametag = NULL, schema = "latest")
 \item{nametag}{NAMETAG used as file name prefix. Inferred from the file
 names when \code{NULL}.}
 
-\item{schema}{Either a bundled guideline version (\code{"latest"}, \code{"1.0"}) or
+\item{schema}{Either a bundled guideline version (\code{"latest"}, \code{"2.0"}) or
 the path to a schema YAML file. A path lets you try a modified schema,
 for example with a different severity or an open decision resolved
 differently.}
@@ -26,7 +26,9 @@ information (\code{file_info}) and the dictionary when present.
 Reads all files of a dataset folder as text (every column is a character
 vector, the string \code{NA} is the only missing-value token) and records
 format problems (encoding, delimiter, blank cells) for the format rules.
-Nothing is modified on disk.
+Nothing is modified on disk. When the folder holds the participant and
+contact files of more than one NAMETAG, the other sets are read as well
+(element \code{groups}) and checked separately.
 }
 \examples{
 dir <- withr::local_tempdir()

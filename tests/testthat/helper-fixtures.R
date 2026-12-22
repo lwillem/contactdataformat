@@ -21,31 +21,13 @@ check_survey <- function(tables, ...) {
 survey_dir <- function(tables = valid_survey(), nametag = "DOE_2012_BELGIUM",
                        env = parent.frame(), xlsx_dictionary = TRUE) {
   dir <- withr::local_tempdir(.local_envir = env)
-  write_survey(tables, dir, nametag)
-  if (xlsx_dictionary) dictionary_to_xlsx(dir, tables$dictionary, nametag)
+  if (xlsx_dictionary) {
+    testthat::skip_if_not_installed("openxlsx")
+    testthat::skip_if_not_installed("readxl")
+  }
+  write_survey(tables, dir, nametag,
+               dictionary_format = if (xlsx_dictionary) "xlsx" else "csv")
   dir
-}
-
-# The published record has an .xlsx dictionary (one sheet per file, as in the
-# Zenodo template); write_survey() writes a .csv, so convert it here.
-dictionary_to_xlsx <- function(dir, dictionary, nametag) {
-  testthat::skip_if_not_installed("openxlsx")
-  testthat::skip_if_not_installed("readxl")
-  csv <- file.path(dir, paste0(nametag, "_dictionary.csv"))
-  if (is.null(dictionary) || !file.exists(csv)) {
-    return(invisible(NULL))
-  }
-  wb <- openxlsx::createWorkbook()
-  for (id in unique(dictionary$file)) {
-    sheet <- dictionary[dictionary$file == id,
-                        c("variable", "description", "type", "values")]
-    names(sheet) <- c("Variable", "Description", "Data type", "Allowed values")
-    openxlsx::addWorksheet(wb, id)
-    openxlsx::writeData(wb, id, sheet)
-  }
-  openxlsx::saveWorkbook(wb, file.path(dir, paste0(nametag, "_dictionary.xlsx")))
-  file.remove(csv)
-  invisible(NULL)
 }
 
 # Rule ids with a given severity in a report
@@ -98,7 +80,8 @@ redocument <- function(tables) {
   ids <- c(participant = "participant_common", contact = "contact_common",
            hh = "hh_common", sday = "sday",
            participant_extra = "participant_extra",
-           contact_extra = "contact_extra", hh_extra = "hh_extra")
+           contact_extra = "contact_extra", hh_extra = "hh_extra",
+           participant_location = "participant_location")
   present <- intersect(names(ids), names(tables))
   docs <- stats::setNames(tables[present], ids[present])
   tables$dictionary <- contactdataformat:::example_dictionary(docs)

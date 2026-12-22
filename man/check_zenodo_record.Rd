@@ -2,18 +2,18 @@
 % Please edit documentation in R/rules_zenodo.R
 \name{check_zenodo_record}
 \alias{check_zenodo_record}
-\title{Check the Zenodo metadata of a record (optional)}
+\title{Check the Zenodo metadata of a dataset (optional)}
 \usage{
 check_zenodo_record(x, schema = "latest", ...)
 }
 \arguments{
 \item{x}{One of: a DOI (\code{10.5281/zenodo.123456}), a Zenodo record number or
-URL (needs a network connection; only the record number is sent), the
+URL (needs a network connection; only the dataset number is sent), the
 path to a saved record (\code{.json} from the Zenodo API) or to a
 \code{NAMETAG_reference.json} file, a folder with such a reference file, or an
 already parsed record (a list).}
 
-\item{schema}{Bundled guideline version (\code{"latest"}, \code{"1.0"}) or path to a
+\item{schema}{Bundled guideline version (\code{"latest"}, \code{"2.0"}) or path to a
 schema YAML file, see \code{\link[=read_schema]{read_schema()}}.}
 
 \item{...}{Passed on to the checker (\code{waive}, \code{quiet}).}

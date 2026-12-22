@@ -4,6 +4,9 @@ R package with `check_contact_data()` (one dataset folder) and `run_check()` (on
 
 This repository is **public**. Keep this file, code, tests and commit messages free of real survey data, participant identifiers, geography values and local paths to restricted data.
 
+## Important rule
+**Working here means updating the checker code in this repository, and nothing else.** Do not change any file outside it: not `main.tex` or other guideline documents, not datasets, not data-cleaning scripts, not other repositories. Reading them is fine. Put output of test runs in the session's temporary folder. When something outside needs a change (guideline wording, a dataset fix), describe it in the chat or in the plan and leave it to the user.
+
 ## Start here
 - State, open decisions and next steps (guideline 2.0): `dev/PLAN_checker_261222.docx` (source: `dev/PLAN_checker_261222.md`, git-ignored), then `NEWS.md`.
 - Rule table, appendix and wording of every rule are in `main.tex`; the checker and the text must stay aligned (thresholds, messages, `guideline_ref` pointing to `main.tex` sections).
@@ -11,7 +14,7 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 ## Layout
 - `R/rules_files.R`, `rules_record.R`, `rules_values.R`, `rules_cross.R`, `rules_heuristic.R`, `rules_content.R`, `rules_zenodo.R`: one file per rule family (content rules R46-R48 check plausibility of values, on common-file columns only).
 - `R/schema.R` loads the schema, `read.R` reads files and dictionaries, `check.R` runs the rules, `report.R` and `run_check.R` write reports, `example.R` builds the synthetic example dataset.
-- `tests/testthat/`: tests use synthetic fixtures only (`helper-fixtures.R`, `fixtures/`). `dev/` (git-ignored) is an archive of old data-cleaning scripts, runners and runs: apart from the current plan, do not use it and add nothing to it. Runs on real datasets and their reports go to `../contact_data_guidelines/test/`.
+- `tests/testthat/`: tests use synthetic fixtures only (`helper-fixtures.R`, `fixtures/`). `dev/` (git-ignored) is an archive of old data-cleaning scripts, runners and runs: apart from the current plan, do not use it and add nothing to it. Real datasets may be read for testing; reports from such runs go to the session's temporary folder.
 
 ## Format decisions to keep (do not re-derive)
 - Guideline 2.0 text wins (aligned with commit `510969f`). "Must" and required formats = error; recommendations and dictionary layout = warning. `existing = TRUE` (published datasets) keeps errors only for unreadable or unlinkable data (`existing_datasets` in the schema).
@@ -23,12 +26,11 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 - No rule is stricter than the text: identifier column names (R26), a `restricted` file (R27) and other table names (R01) are warnings.
 
 ## Open and not built
-- Rule catalogue vignette and `misc.tex` table generated from the schema (`misc.tex` is out of date).
-- Bringing published datasets into line (after the checker).
+- Rule catalogue vignette, with the rule table generated from the schema in this repository (`misc.tex` is out of date and stays untouched).
 - Not run: live `check_zenodo_record()` call.
 
 ## Workflow
 - Before committing: `devtools::test()` (last known: 649 expectations pass, 1 skip because `CONTACTDATAFORMAT_FLANDERS_DIR` is not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
-- Real data never goes in this repo; local data paths stay outside the package (`../contact_data_guidelines/test/`). Messages hold counts and row numbers, never identifiers or geography values.
-- Do not commit or push unless the user asks. Guidelines text (`main.tex`) may be edited when the user asks; fetch first because the user also edits it in Overleaf. Never edit `email_structure.tex`.
+- Real data never goes in this repo; local data paths stay outside the package. Messages hold counts and row numbers, never identifiers or geography values.
+- Do not commit or push unless the user asks.
 - One outcome per session, no model change inside a session, no polling. Notes for the user are Word (.docx) with markdown only as hidden source. Write a handover when the context passes about 150k.

@@ -7,6 +7,7 @@
 
 ## 26 Nov 2026 (checker and guideline text)
 
+* New content rules from the Flanders 2010 validation, on common-file columns only: R46 (survey dates plausible, weekdays occur, `dayofweek` filled), R47 (`holiday` filled, one value per date) and R48 (no work contacts of participants under 16, identical diaries). They start as warnings or notes; thresholds are schema options. The synthetic example has no work contacts for children.
 * The report status `FAIL` is now `MANDATORY UPDATES NEEDED` (`passed` is unchanged).
 * `cnt_age_multi` is dropped from the contact file (decision Q52): it only
   labels `cnt_age_est_min`/`cnt_age_est_max` and socialmixr does not use it.

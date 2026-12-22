@@ -61,6 +61,15 @@ options:
   # R44: share of participants without a survey date (sday_id = NA) above which
   # a warning is given (weekday and holiday analyses are impossible for them).
   max_share_missing_sday: 0.05
+  # R46: survey dates before this year are implausible; the weekday coverage check
+  # needs at least this many valid dates.
+  min_survey_year: 1950
+  min_dates_for_weekday_check: 100
+  # R48: participants younger than this have no work contacts (warning); a diary with at
+  # least this many different contact entries that equals another diary is reported (note:
+  # on the test datasets with coarse contact columns, shorter diaries matched by chance).
+  min_work_contact_age: 16
+  min_distinct_duplicate_diary: 5
   # Index-like first column names that indicate exported row names.
   rowname_column_names: ["", "X", "V1", "...1", "Unnamed: 0", "row.names",
                          "rownames", "row_names"]
@@ -763,6 +772,27 @@ rules:
     severities: {age: warning}
     title: "Panel ids: same individual keeps gender and a plausible age over time"
     ref: "main.tex sec. 5"
+  # Content (plausibility) rules from the Flanders 2010 validation (V-checks). They start as
+  # warnings: a rule is promoted to error only after it ran on several datasets without false
+  # positives (see the incremental approach in dev/).
+  - id: R46
+    class: H
+    severity: warning
+    severities: {future: error, weekdays: note}
+    title: "Survey dates are plausible (not in the future, not before min_survey_year); dayofweek filled when the date is known"
+    ref: "main.tex sec. 4 (survey-day file)"
+  - id: R47
+    class: H
+    severity: warning
+    severities: {mixed: note}
+    title: "Holiday indicator is filled when the date is known; one value per date unless calendars differ by region"
+    ref: "main.tex sec. 4 (survey-day file)"
+  - id: R48
+    class: H
+    severity: warning
+    severities: {duplicated_diary: note}
+    title: "Contact content: no work contacts of participants under min_work_contact_age; no diary that equals another diary"
+    ref: "main.tex sec. 4 (contact common file)"
   - id: R21
     class: H
     severity: warning

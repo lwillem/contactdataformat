@@ -43,6 +43,11 @@ build_example_survey <- function(n_participants, with_holiday = FALSE) {
   location <- c("cnt_home", "cnt_work", "cnt_school", "cnt_transport",
                 "cnt_leisure", "cnt_otherplace")
   chosen <- sample(location, n, replace = TRUE)
+  # children have no work contacts (rule R48)
+  child_age <- age[match(contact_part, part_id)]
+  child_age[use_interval[match(contact_part, part_id)]] <- NA
+  chosen[chosen == "cnt_work" & !is.na(child_age) & child_age < 16] <-
+    "cnt_leisure"
   contact <- data.frame(
     part_id = contact_part,
     cnt_id = sprintf("C%05d", seq_len(n)),

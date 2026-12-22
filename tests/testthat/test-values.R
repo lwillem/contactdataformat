@@ -252,7 +252,10 @@ test_that("holiday is optional in the survey-day file", {
 test_that("holiday accepts TRUE/FALSE and NA; 0/1 is an error", {
   tables <- example_survey(with_holiday = TRUE)
   tables$sday$holiday[1:3] <- NA
-  expect_clean(check_survey(tables))
+  # NA is allowed (format), but with a known date it is a content warning (R47)
+  report <- check_survey(tables)
+  expect_true(report$passed)
+  expect_hit(report, "R47", "warning")
   tables$sday$holiday <- as.integer(tables$sday$holiday)
   report <- check_survey(tables)
   expect_hit(report, "R08", "error")

@@ -105,6 +105,8 @@ types:
     description: "Whole number, an open-ended category such as 5+, or the text `nursing home`"
   id:
     pattern: '^[^\s,"]+$'
+    # values of this type are never quoted in a message (they identify persons)
+    sensitive: true
     description: "Identifier: string or integer, no whitespace or commas"
   code:
     pattern: '^[^\s,"]([^,"]*[^\s,"])?$'
@@ -134,6 +136,8 @@ code_lists:
 files:
   participant_common:
     suffix: "participant_common.csv"
+    # other names under which the table is still read (and reported by R01)
+    file_aliases: ["participants_common.csv"]
     kind: common
     entity: participant
     required: true
@@ -184,6 +188,8 @@ files:
 
   participant_extra:
     suffix: "participant_extra.csv"
+    # other names under which the table is still read (and reported by R01)
+    file_aliases: ["participants_extra.csv"]
     kind: extra
     entity: participant
     common: participant_common
@@ -192,6 +198,8 @@ files:
 
   contact_common:
     suffix: "contact_common.csv"
+    # other names under which the table is still read (and reported by R01)
+    file_aliases: ["contacts_common.csv"]
     kind: common
     entity: contact
     required: true
@@ -307,6 +315,8 @@ files:
 
   contact_extra:
     suffix: "contact_extra.csv"
+    # other names under which the table is still read (and reported by R01)
+    file_aliases: ["contacts_extra.csv"]
     kind: extra
     entity: contact
     common: contact_common
@@ -315,6 +325,8 @@ files:
 
   hh_common:
     suffix: "hh_common.csv"
+    # other names under which the table is still read (and reported by R01)
+    file_aliases: ["household_common.csv", "households_common.csv"]
     kind: common
     entity: household
     required: true
@@ -348,6 +360,8 @@ files:
 
   hh_extra:
     suffix: "hh_extra.csv"
+    # other names under which the table is still read (and reported by R01)
+    file_aliases: ["household_extra.csv", "households_extra.csv"]
     kind: extra
     entity: household
     common: hh_common
@@ -829,7 +843,8 @@ rules:
     ref: "main.tex sec. 6, 7"
   - id: R34
     class: X
-    severity: error
+    severity: warning
+    severities: {json: error}
     title: "Record hygiene: no CSV that socialmixr would merge unintentionally, at most one JSON"
     ref: "main.tex sec. 3, 6"
   - id: R35

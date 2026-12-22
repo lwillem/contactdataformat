@@ -49,7 +49,7 @@ test_that("R08: column types and mandatory values", {
 
   date <- tables
   date$sday$sday_id[1] <- "2011-01-10"  # ISO with separators is not YYYYMMDD
-  expect_hit(check_survey(date), "R08")
+  expect_hit(check_survey(date), "R12")
 
   missing_key <- tables
   missing_key$hh$country[2] <- NA

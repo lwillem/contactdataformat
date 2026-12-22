@@ -5,7 +5,7 @@ test_that("R34: CSV files that socialmixr would merge unintentionally", {
   helper <- data.frame(part_id = tables$participant$part_id, score = 1)
   write_csv_utf8(helper, file.path(dir, "DOE_2012_BELGIUM_scores.csv"))
   report <- check_contact_data(dir, quiet = TRUE)
-  expect_hit(report, "R34")
+  expect_hit(report, "R34", "warning")
   expect_msg(report, "R34", "merges it")
 
   dir <- survey_dir(tables)

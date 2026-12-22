@@ -35,7 +35,12 @@ rule_r01 <- function(ctx) {
       "R01",
       message = paste0(
         "Files carry more than one NAMETAG prefix: ",
-        collapse_names(ctx$nametag_candidates), "; using `", tag, "`."
+        collapse_names(ctx$nametag_candidates, 20),
+        ". One dataset has one NAMETAG.",
+        if (length(ctx$groups) > 0) {
+          paste0(" Each prefix with its own participant and contact files was ",
+                 "checked separately.")
+        }
       )
     )
   }
@@ -64,6 +69,17 @@ rule_r01 <- function(ctx) {
       )
     }
   }
+  # tables read under another name (household_common, contacts_common, ...)
+  for (id in names(ctx$file_names)) {
+    file <- ctx$file_names[[id]]
+    expected <- paste0(tag, "_", schema$files[[id]]$suffix)
+    if (identical(file, expected)) next
+    out[[length(out) + 1]] <- finding(
+      "R01", variant = "file_name", file = file,
+      message = paste0("The file must be named `", expected,
+                       "`. Its content was checked.")
+    )
+  }
   if (isTRUE(ctx$dictionary_misnamed)) {
     out[[length(out) + 1]] <- finding(
       "R01", file = ctx$dictionary_file,
@@ -74,11 +90,13 @@ rule_r01 <- function(ctx) {
       )
     )
   }
+  reported_dictionary <- character()
   if (isTRUE(schema$dictionary$required) && is.null(ctx$dictionary_file)) {
     wanted <- paste0(tag, "_", schema$dictionary$basename, ".",
                      schema$options$dictionary_extensions, collapse = " or ")
     similar <- ctx$all_files[grepl(schema$dictionary$basename,
                                    ctx$all_files, ignore.case = TRUE)]
+    reported_dictionary <- similar
     hint <- if (length(similar) > 0) {
       paste0(" Found ", collapse_names(similar), ", which does not follow the ",
              "naming (`NAMETAG_dictionary.<ext>`) or format (",
@@ -93,7 +111,8 @@ rule_r01 <- function(ctx) {
                        hint)
     )
   }
-  for (file in setdiff(ctx$misnamed, unlist(duplicates))) {
+  for (file in setdiff(ctx$misnamed,
+                       c(unlist(duplicates), reported_dictionary))) {
     out[[length(out) + 1]] <- finding(
       "R01", file = file,
       message = paste0("File name does not start with the NAMETAG `", tag,

@@ -177,8 +177,8 @@ rule_r16 <- function(ctx) {
     if (length(dup) == 0) return(NULL)
     finding("R16", file = file_label(ctx, id), column = column,
             n_fail = length(dup), n_total = length(x), rows = dup,
-            message = paste0("Duplicated ", "`", column, "` values (",
-                             show_values(x[dup]), "); it must be unique."))
+            message = paste0("Duplicated `", column, "` values; it must be ",
+                             "unique."))
   }
   for (id in schema_ids(schema, "common")) {
     for (spec in schema_columns(schema, id)) {
@@ -209,8 +209,7 @@ rule_r17 <- function(ctx) {
           n_fail = length(orphan), n_total = length(x), rows = orphan,
           message = paste0(
             "`", fk$column, "` values without a matching `", target[2],
-            "` in ", file_label(ctx, target[1]), ": ",
-            show_values(x[orphan]), "."
+            "` in ", file_label(ctx, target[1]), "."
           )
         )
       }
@@ -363,8 +362,7 @@ rule_r45 <- function(ctx) {
         n_total = length(n_gender), rows = which(pc$panel %in% multi),
         message = paste0(
           length(multi), " `panel_id` value(s) have more than one `part_gender` ",
-          "over their records (e.g. ", show_values(multi, 3), "): one ",
-          "`panel_id` must be one individual."
+          "over their records: one `panel_id` must be one individual."
         )
       )
     }
@@ -397,7 +395,7 @@ rule_r45 <- function(ctx) {
           message = paste0(
             length(unique(df$panel[-1][bad])), " `panel_id` value(s) have an ",
             "exact age that decreases or changes by more than the time between ",
-            "the survey dates (e.g. ", show_values(df$panel[-1][bad], 3), ")."
+            "the survey dates."
           )
         )
       }
@@ -427,8 +425,7 @@ rule_r41 <- function(ctx) {
       n_fail = length(multi), n_total = length(n_panel), rows = bad,
       message = paste0(
         length(multi), " `part_id` value(s) are linked to more than one ",
-        "`panel_id` (e.g. ", paste0("'", utils::head(multi, 3), "'",
-                                    collapse = ", "), "). A `part_id` is one ",
+        "`panel_id`. A `part_id` is one ",
         "survey occasion of one individual; give each occasion its own ",
         "`part_id` and share the `panel_id` across the occasions."
       )

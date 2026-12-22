@@ -101,7 +101,12 @@ rule_r08 <- function(ctx) {
   schema <- ctx$schema
   each_schema_column(ctx, function(id, spec, x, file) {
     out <- list()
-    bad <- which(type_problem(schema, spec, x))
+    # the format of a date (sday_id) is checked by R12 only
+    bad <- if (identical(spec$type, "date_yyyymmdd")) {
+      integer()
+    } else {
+      which(type_problem(schema, spec, x))
+    }
     if (length(bad) > 0) {
       description <- schema$types[[spec$type]]$description %||% spec$type
       hint <- if (identical(spec$type, "boolean")) {
@@ -114,8 +119,8 @@ rule_r08 <- function(ctx) {
       out[[1]] <- finding(
         "R08", file = file, column = spec$name, n_fail = length(bad),
         n_total = length(x), rows = bad,
-        message = paste0("Expected ", spec$type, " (", description,
-                         "), found ", show_values(x[bad]), ".", hint)
+        message = paste0("Expected ", spec$type, " (", description, ")",
+                         found_values(schema, spec, x[bad]), ".", hint)
       )
     }
     if (identical(spec$type, "boolean")) {

@@ -75,7 +75,7 @@ test_that("R17: foreign keys", {
   orphan_contact$contact$part_id[1] <- "P999"
   report <- check_survey(orphan_contact)
   expect_hit(report, "R17")
-  expect_msg(report, "R17", "P999")
+  expect_msg(report, "R17", "part_id")
 
   orphan_hh <- tables
   orphan_hh$participant$hh_id[1] <- "H999"

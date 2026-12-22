@@ -137,8 +137,12 @@ run_checks <- function(ctx,
   skipped <- intersect(skip %||% character(), run_ids)
   run_ids <- setdiff(run_ids, skipped)
 
-  results <- lapply(run_ids, function(id) run_rule(id, ctx))
-  findings <- bind_findings(results)
+  # further NAMETAG sets of the folder (see split_prefixes()) get the same rules
+  contexts <- c(list(ctx), ctx$groups)
+  results <- lapply(run_ids, function(id) {
+    bind_findings(lapply(contexts, function(one) run_rule(id, one)))
+  })
+  findings <- unique(bind_findings(results))
   findings <- finalise_findings(findings, schema, waive)
 
   report <- new_socrates_report(findings, ctx, run_ids, skipped,

@@ -26,8 +26,8 @@ rule_r34 <- function(ctx) {
         message = paste0(
           "CSV outside the guideline file set shares column(s) ",
           collapse_names(shared), " with the survey tables, so ",
-          "`socialmixr::load_survey()` merges it into them. Remove it from ",
-          "the record or turn it into a declared extra file."
+          "`socialmixr::load_survey()` merges it into them. Check that this ",
+          "is intended; otherwise remove it from the dataset."
         )
       )
     }
@@ -70,7 +70,8 @@ rule_r34 <- function(ctx) {
   allowed_json <- sum(ctx$all_files %in% unlist(hygiene$allowed_other_files))
   if (length(json) + allowed_json > hygiene$max_json_files) {
     out[[length(out) + 1]] <- finding(
-      "R34", file = paste(c(json, intersect(ctx$all_files,
+      "R34", variant = "json",
+      file = paste(c(json, intersect(ctx$all_files,
                                             unlist(hygiene$allowed_other_files))),
                           collapse = ", "),
       message = paste0(

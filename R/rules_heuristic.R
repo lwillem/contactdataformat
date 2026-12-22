@@ -14,10 +14,11 @@ rule_r21 <- function(ctx) {
     out[[1]] <- finding(
       "R21", file = file_label(ctx, "contact_common"), column = "part_id",
       n_fail = length(too_many), n_total = length(participants),
+      rows = which(contacts %in% too_many),
       message = paste0(
         length(too_many), " participant(s) have more than ",
-        schema$options$max_contacts_per_participant, " contacts (",
-        show_values(too_many), "); check for aggregated or imputed contacts."
+        schema$options$max_contacts_per_participant,
+        " contacts; check for aggregated or imputed contacts."
       )
     )
   }

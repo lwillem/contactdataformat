@@ -41,6 +41,10 @@ Implements guideline version 2.0 (22 December 2026).
 
 ## Fixes
 
+* R19 compares `hh_size` with the number of individuals among the participants
+  of a household, counted by `panel_id` where present and otherwise by
+  `part_id`. Panel and multi-day surveys, with one `part_id` per wave or diary
+  day, are no longer flagged for every household.
 * Messages no longer quote participant, household or panel identifiers, nor
   rows quoted by the CSV reader.
 * Tables named `contacts_common`, `participants_common` or `household_common`

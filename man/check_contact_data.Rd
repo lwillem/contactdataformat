@@ -12,7 +12,7 @@ check_contact_data(
   skip = NULL,
   waive = NULL,
   existing = FALSE,
-  smoke_test = FALSE,
+  smoke_test = TRUE,
   quiet = FALSE,
   stop_on_error = FALSE
 )
@@ -39,9 +39,10 @@ published before this guideline version: an error remains only where the
 data cannot be read or linked. New submissions are
 checked with \code{FALSE} (the default).}
 
-\item{smoke_test}{If \code{TRUE}, also run rule R22: load the files with
-\code{socialmixr::load_survey()} and compute a small contact matrix. Needs the
-suggested package socialmixr.}
+\item{smoke_test}{If \code{TRUE} (default), also load the files with
+\code{socialmixr::load_survey()} and compute a small contact matrix (rules R22
+and R35). Without the suggested package socialmixr both rules report a note
+that they were skipped.}
 
 \item{quiet}{If \code{TRUE}, no progress message is shown.}
 

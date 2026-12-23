@@ -126,3 +126,20 @@ write_two_datasets <- function(env = parent.frame()) {
   }
   root
 }
+
+# Smoke tests that depend on CRAN or Zenodo run on a local machine only
+skip_unless_local_smoke <- function() {
+  testthat::skip_on_cran()
+  testthat::skip_on_ci()
+  testthat::skip_if_not_installed("socialmixr", "0.7.0")
+}
+
+# Latest version of a package on CRAN, NA when CRAN cannot be reached
+cran_version <- function(package) {
+  tryCatch({
+    available <- suppressWarnings(utils::available.packages(
+      repos = "https://cloud.r-project.org", type = "source"
+    ))
+    unname(available[package, "Version"])
+  }, error = function(e) NA_character_)
+}

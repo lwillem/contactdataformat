@@ -15,6 +15,38 @@ test_that("R22: smoke test reports a dataset socialmixr cannot load", {
   expect_msg(report, "R22", "socialmixr")
 })
 
+test_that("the smoke test runs by default and can be left out", {
+  skip_if_not_installed("socialmixr", "0.7.0")
+  dir <- survey_dir()
+  file.remove(file.path(dir, "DOE_2012_BELGIUM_participant_common.csv"))
+  expect_hit(check_contact_data(dir, quiet = TRUE), "R22")
+  report <- check_contact_data(dir, smoke_test = FALSE, quiet = TRUE)
+  expect_false("R22" %in% hits(report))
+})
+
+test_that("R35: an extra CSV file that socialmixr leaves out is a note", {
+  skip_if_not_installed("socialmixr", "0.7.0")
+  dir <- survey_dir()
+  writeLines(c("a,b", "1,2"),
+             file.path(dir, "DOE_2012_BELGIUM_population.csv"))
+  report <- check_contact_data(dir, quiet = TRUE)
+  expect_hit(report, "R35", "note")
+  expect_false("R35" %in% hits(report, "error"))
+})
+
+test_that("messages from socialmixr never quote sensitive values", {
+  tables <- valid_survey()
+  tables$participant$part_id[1:2] <- c("ID-77001", "P one")
+  ctx <- list(schema = read_schema("latest"), path = survey_dir(),
+              tables = list(participant_common = tables$participant))
+  text <- hide_sensitive_values(
+    "Duplicate key ID-77001, 'P one' and ID-770012 in column part_id.", ctx
+  )
+  expect_false(grepl("ID-77001[^2]|P one", text))
+  expect_match(text, "<value>, '<value>' and ID-770012 in column part_id.",
+               fixed = TRUE)
+})
+
 test_that("R22 is skipped for in-memory tables", {
   report <- check_survey(valid_survey())
   expect_false("R22" %in% hits(report))

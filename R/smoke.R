@@ -84,7 +84,8 @@ rule_r22 <- function(ctx) {
       "R22", file = basename(ctx$path),
       message = paste0("socialmixr (", installed, ") failed to ",
                        if (identical(outcome$stage, "load")) "load the files"
-                       else "compute a contact matrix", ": ", outcome$error)
+                       else "compute a contact matrix", ": ",
+                       hide_sensitive_values(outcome$error, ctx))
     )
   }
   deprecated <- grep("deprecat", c(outcome$load_warnings,
@@ -93,10 +94,19 @@ rule_r22 <- function(ctx) {
     out[[length(out) + 1]] <- finding(
       "R22", file = basename(ctx$path),
       message = paste0("socialmixr emitted a deprecation warning: ",
-                       deprecated[1])
+                       hide_sensitive_values(deprecated[1], ctx))
     )
   }
   bind_findings(out)
+}
+
+# TRUE for "Could not merge 'x.csv'" warnings about files outside the file set
+unmerged_other_file <- function(ctx, warnings) {
+  suffixes <- paste0("_", vapply(ctx$schema$files, `[[`, "", "suffix"))
+  pattern <- ".*Could not merge '([^']+)'.*"
+  file <- tolower(sub(pattern, "\\1", warnings))
+  in_set <- vapply(file, function(f) any(endsWith(f, tolower(suffixes))), TRUE)
+  grepl(pattern, warnings) & !unname(in_set)
 }
 
 rule_r35 <- function(ctx) {
@@ -126,11 +136,23 @@ rule_r35 <- function(ctx) {
     }
     merge_warnings <- merge_warnings[!about_dictionary]
   }
+  # other CSV files are allowed: one that cannot be merged is only a note
+  other <- unmerged_other_file(ctx, merge_warnings)
+  if (any(other)) {
+    out[[length(out) + 1]] <- finding(
+      "R35", variant = "other_file", file = basename(ctx$path),
+      message = paste0(
+        "socialmixr leaves out a CSV file outside the guideline file set: ",
+        hide_sensitive_values(merge_warnings[other][1], ctx)
+      )
+    )
+    merge_warnings <- merge_warnings[!other]
+  }
   if (length(merge_warnings) > 0) {
-    out[[1]] <- finding(
+    out[[length(out) + 1]] <- finding(
       "R35", file = basename(ctx$path),
       message = paste0("socialmixr reported a merge problem while loading: ",
-                       merge_warnings[1])
+                       hide_sensitive_values(merge_warnings[1], ctx))
     )
   }
   expected <- c(participants = nrow(ctx$tables$participant_common),

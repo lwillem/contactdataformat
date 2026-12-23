@@ -21,9 +21,10 @@
 #'   published before this guideline version: an error remains only where the
 #'   data cannot be read or linked. New submissions are
 #'   checked with `FALSE` (the default).
-#' @param smoke_test If `TRUE`, also run rule R22: load the files with
-#'   `socialmixr::load_survey()` and compute a small contact matrix. Needs the
-#'   suggested package socialmixr.
+#' @param smoke_test If `TRUE` (default), also load the files with
+#'   `socialmixr::load_survey()` and compute a small contact matrix (rules R22
+#'   and R35). Without the suggested package socialmixr both rules report a note
+#'   that they were skipped.
 #' @param quiet If `TRUE`, no progress message is shown.
 #' @param stop_on_error If `TRUE`, throw an error when the report contains
 #'   errors (useful in scripts and CI).
@@ -45,7 +46,7 @@ check_contact_data <- function(path,
                                skip = NULL,
                                waive = NULL,
                                existing = FALSE,
-                               smoke_test = FALSE,
+                               smoke_test = TRUE,
                                quiet = FALSE,
                                stop_on_error = FALSE) {
   if (!quiet) {

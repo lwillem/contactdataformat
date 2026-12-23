@@ -100,7 +100,7 @@ as.data.frame(run$reports[["ROE_2013_FRANCE"]])[, c("rule_id", "severity", "colu
 Useful arguments: `output_dir` (where the reports go), `formats` (any of
 `"csv"`, `"md"`, `"json"`), `write = FALSE` (only print and return),
 `show = "errors"` or `"all"` (print the findings per dataset, not only the
-summary), `smoke_test = TRUE`, and the arguments of `check_contact_data()`
+summary), `smoke_test = FALSE`, and the arguments of `check_contact_data()`
 such as `skip` and `waive`. An example script for RStudio, which installs the
 package when needed, is installed with the package:
 
@@ -184,11 +184,12 @@ coordinates, because of the risk of reidentification, and about a file named
 
 ## Smoke test with socialmixr
 
-With `smoke_test = TRUE`, rule R22 loads the files with
-`socialmixr::load_survey()` and computes a small contact matrix.
+Every check of a folder also loads the files with `socialmixr::load_survey()`
+and computes a small contact matrix (rules R22 and R35), when `socialmixr` is
+installed. Use `smoke_test = FALSE` to leave this out.
 
 ```{r smoke, eval = requireNamespace("socialmixr", quietly = TRUE)}
-check_contact_data(dir, smoke_test = TRUE, quiet = TRUE)$status
+check_contact_data(dir, quiet = TRUE)$status
 ```
 
 ## Checking real data locally

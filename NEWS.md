@@ -4,6 +4,11 @@ Implements guideline version 2.0 (22 December 2026).
 
 ## Changes that affect results
 
+* The `socialmixr` smoke test now runs by default (`smoke_test = TRUE` in
+  `check_contact_data()` and `run_check()`): a dataset that `socialmixr` cannot
+  load, or that changes row counts on loading, is reported (R22, R35).
+  Identifiers and other sensitive values in `socialmixr` messages are replaced
+  by `<value>`. An extra CSV file that `socialmixr` cannot merge is a note.
 * Where the guideline says "must", the finding is an error: placeholder values
   (R07), a `dayofweek` that differs from `sday_id` (R12), the legacy spellings
   `cont_id` and `part_age` (R05), `cnt_imputed` other than TRUE/FALSE (R23),

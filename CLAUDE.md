@@ -30,7 +30,8 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 - Not run: live `check_zenodo_record()` call.
 
 ## Workflow
-- Before committing: `devtools::test()` (last known: 649 expectations pass, 1 skip because `CONTACTDATAFORMAT_FLANDERS_DIR` is not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
+- Smoke tests: the `socialmixr` tests on synthetic data also run on CI; the version and download tests (`test-smoke.R`) are local only. The download test needs `CONTACTDATAFORMAT_SMOKE_DOI` and the user's go-ahead for the download.
+- Before committing: `devtools::test()` (last known: 664 expectations pass, 2 skips: `CONTACTDATAFORMAT_FLANDERS_DIR` and `CONTACTDATAFORMAT_SMOKE_DOI` are not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
 - Real data never goes in this repo; local data paths stay outside the package. Messages hold counts and row numbers, never identifiers or geography values.
 - Do not commit or push unless the user asks.
 - One outcome per session, no model change inside a session, no polling. Notes for the user are Word (.docx) with markdown only as hidden source. Write a handover when the context passes about 150k.

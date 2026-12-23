@@ -25,8 +25,8 @@
 #' @param show What to print per dataset: `"summary"` (only the summary
 #'   table), `"errors"` (also the errors and warnings of each dataset) or
 #'   `"all"` (the full report of each dataset).
-#' @param smoke_test If `TRUE`, also load each dataset with socialmixr (rule
-#'   R22; slower). Needs the suggested package socialmixr.
+#' @param smoke_test If `TRUE` (default), also load each dataset with socialmixr
+#'   (rules R22 and R35), see [check_contact_data()].
 #' @param ... Further arguments for [check_contact_data()], such as `schema`,
 #'   `skip` or `waive`. A `nametag` can only be given for a single dataset.
 #' @return A `socrates_run` object, invisibly: a list with `summary` (one row
@@ -49,7 +49,7 @@ run_check <- function(path,
                       write = TRUE,
                       single = NULL,
                       show = c("summary", "errors", "all"),
-                      smoke_test = FALSE,
+                      smoke_test = TRUE,
                       ...) {
   show <- match.arg(show)
   formats <- match.arg(formats, c("csv", "md", "json"), several.ok = TRUE)

@@ -5,7 +5,7 @@ Check whether a social contact survey dataset follows the
 layout read by the [socialmixr](https://github.com/epiforecasts/socialmixr)
 package and the SOCRATES tools.
 
-> **Status: version 2.0, for guideline version 2.0 (22 December 2026).** The
+> **Status: version 2.0, for guideline version 2.0 (23 December 2026).** The
 > schema encodes that text; choices that are still open are listed by
 > `open_decisions("open")`. The package is developed standalone and may later
 > move into `contactsurveys` or `socialmixr`.

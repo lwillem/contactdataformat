@@ -32,7 +32,7 @@ build_example_survey <- function(n_participants, with_holiday = FALSE) {
     hh_id = hh_id,
     part_age_exact = ifelse(use_interval, NA, age),
     part_age_est_min = ifelse(use_interval, 10 * (age %/% 10), NA),
-    part_age_est_max = ifelse(use_interval, 10 * (age %/% 10) + 9, NA),
+    part_age_est_max = ifelse(use_interval, 10 * (age %/% 10) + 10, NA),
     part_gender = sample(c("F", "M"), n_participants, replace = TRUE),
     stringsAsFactors = FALSE
   )
@@ -66,7 +66,7 @@ build_example_survey <- function(n_participants, with_holiday = FALSE) {
   contact$phys_contact <- sample(c(TRUE, FALSE), n, replace = TRUE)
   # a contact with an estimated age instead of an exact age
   contact$cnt_age_est_min[2] <- 30L
-  contact$cnt_age_est_max[2] <- 39L
+  contact$cnt_age_est_max[2] <- 40L
   contact$cnt_age_exact[2] <- NA_integer_
 
   hh <- data.frame(
@@ -117,9 +117,8 @@ build_example_survey <- function(n_participants, with_holiday = FALSE) {
 
 example_dictionary <- function(tables) {
   schema <- read_schema("latest")
-  gender <- "F = female; M = male; O = other"
   codes <- c(
-    part_gender = gender, cnt_gender = gender,
+    code_labels(),
     frequency_multi = "1 = (almost) daily; 2 = weekly; 3 = monthly; 4 = less often; 5 = first time",
     duration_multi = "1 = <5 min; 2 = 5-15 min; 3 = 15-60 min; 4 = 1-4 h; 5 = >=4 h"
   )
@@ -145,6 +144,15 @@ example_dictionary <- function(tables) {
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
   out
+}
+
+# `values` text of the columns with a fixed list of codes
+code_labels <- function() {
+  gender <- "F = female; M = male; O = other"
+  days <- c("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+            "Saturday")
+  c(part_gender = gender, cnt_gender = gender,
+    dayofweek = paste(0:6, "=", days, collapse = "; "))
 }
 
 # The dictionary type (guideline sec. 1) of a schema type
@@ -260,7 +268,7 @@ use_template <- function(path, nametag, schema = "latest") {
       type = purrr::map_chr(specs, function(s) dictionary_type(s$type)),
       values = purrr::map_chr(specs, function(s) {
         if (!is.null(s$enum)) {
-          "F = female; M = male; O = other"
+          code_labels()[[s$name]]
         } else if (identical(s$type, "boolean")) {
           "TRUE; FALSE"
         } else {

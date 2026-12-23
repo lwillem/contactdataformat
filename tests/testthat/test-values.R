@@ -124,17 +124,61 @@ test_that("R10: age encoding", {
   range$contact$cnt_age_exact[1] <- -1L
   report <- check_survey(range)
   expect_setequal(only_rule(report, "R10")$column, c("part_age_exact", "cnt_age_exact"))
+})
 
-  open <- tables
-  open$participant$part_age_exact[1] <- NA
-  open$participant$part_age_est_min[1] <- 60L
-  open$participant$part_age_est_max[1] <- NA
-  # an open-ended category (est_max = NA) is accepted by default ...
-  expect_clean(check_survey(open))
-  # ... which is a schema setting: a stricter schema asks for an upper bound
+test_that("R10: an open-ended age category needs a chosen bound", {
+  no_upper <- valid_survey()
+  no_upper$participant$part_age_exact[1] <- NA
+  no_upper$participant$part_age_est_min[1] <- 65L
+  no_upper$participant$part_age_est_max[1] <- NA
+  report <- check_survey(no_upper)
+  found <- only_rule(report, "R10")
+  expect_identical(found$severity, "error")
+  expect_identical(found$column, "part_age_est_max")
+  expect_msg(report, "R10", "open-ended category")
+
+  no_lower <- valid_survey()
+  no_lower$contact$cnt_age_exact[2] <- NA
+  no_lower$contact$cnt_age_est_min[2] <- NA
+  no_lower$contact$cnt_age_est_max[2] <- 12L
+  found <- only_rule(check_survey(no_lower), "R10")
+  expect_identical(found$column, "cnt_age_est_min")
+
+  # closed with a number
+  closed <- no_upper
+  closed$participant$part_age_est_max[1] <- 100L
+  expect_clean(check_survey(closed))
+
+  # published datasets are not asked to change
+  report <- check_survey(no_upper, existing = TRUE)
+  expect_false(any(only_rule(report, "R10")$severity == "error"))
+
+  # a schema setting
   schema <- read_schema()
-  schema$options$allow_open_age_interval <- FALSE
-  expect_hit(check_survey(open, schema = schema), "R10")
+  schema$options$allow_open_age_interval <- TRUE
+  expect_clean(check_survey(no_upper, schema = schema))
+})
+
+test_that("dayofweek is a code variable from 0 to 6", {
+  text <- valid_survey()
+  text$sday$dayofweek <- as.character(text$sday$dayofweek)
+  text$sday$dayofweek[1] <- "Monday"
+  expect_identical(only_rule(check_survey(text), "R09")$column, "dayofweek")
+
+  typed <- valid_survey()
+  row <- typed$dictionary$variable == "dayofweek"
+  expect_identical(typed$dictionary$type[row], "code")
+  typed$dictionary$type[row] <- "integer"
+  found <- only_rule(check_survey(typed), "R15")
+  expect_identical(found$column, "dayofweek")
+  expect_identical(found$severity, "warning")
+
+  # every code in the data is listed in `values`
+  unlisted <- valid_survey()
+  unlisted$dictionary$values[row] <- "0-6"
+  found <- only_rule(check_survey(unlisted), "R14")
+  expect_identical(found$column, "dayofweek")
+  expect_identical(found$severity, "error")
 })
 
 test_that("R11: share of missing ages is a warning", {

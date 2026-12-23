@@ -6,13 +6,13 @@
 # `decisions` and can be changed by editing the value they point to; pass the
 # edited file to the checker with `check_contact_data(path, schema = "<file>")`.
 #
-# Status: guideline version 2.0 (22 December 2026), the text in main.tex. Where
+# Status: guideline version 2.0 (23 December 2026), the text in main.tex. Where
 # the text says "must" the severity is an error. Softer severities for datasets
 # published earlier are listed under `existing_datasets`.
 
 schema_format: 1
 guideline_version: "2.0"
-status: "22 December 2026"
+status: "23 December 2026"
 # The reference implementation the guideline was verified against; the checker
 # notes when the installed version is older (R22).
 reference_implementation:
@@ -43,10 +43,11 @@ options:
                           "NULL", "None", "none", "-", ".", "unknown", "Unknown",
                           "missing", "n.a.", "N.A."]
   placeholder_values: ["-99", "-999", "-9999", "999", "9999"]
-  # An age interval with only one bound (e.g. 60+ => est_min = 60, est_max = NA).
-  # Guideline (age encoding rules): an open-ended category has est_max = NA and
-  # is explained in the dictionary.
-  allow_open_age_interval: true
+  # An age interval with only one bound (e.g. 65+ => est_min = 65, est_max = NA).
+  # Guideline (age encoding rules): an open-ended category is closed with a
+  # number (0 without a lower bound, a realistic upper bound such as 100) and the
+  # dictionary states it, so one bound alone is an error.
+  allow_open_age_interval: false
   max_contacts_per_participant: 100
   max_share_zero_contact_participants: 0.3
   max_share_missing_participant_age: 0.05
@@ -170,7 +171,7 @@ files:
         nullable: true
         range: [0, 120]
         range_rule: R10
-        description: "Upper bound of estimated age interval (exclusive; questionnaire category limit); NA for an open-ended category"
+        description: "Upper bound of estimated age interval (exclusive; questionnaire category limit); a chosen upper bound for an open-ended category"
       - name: part_gender
         type: code
         nullable: true
@@ -245,7 +246,7 @@ files:
         range: [0, 120]
         range_rule: R10
         common_mistakes: [cnt_age_r]
-        description: "Upper bound of estimated contact age (exclusive; questionnaire category limit); NA for an open-ended category"
+        description: "Upper bound of estimated contact age (exclusive; questionnaire category limit); a chosen upper bound for an open-ended category"
       - name: cnt_home
         type: boolean
         nullable: true
@@ -525,7 +526,7 @@ manual_items:
     prompt: "Locations beyond the six common ones (kindergarten, daycare, family visit) are mapped as documented and kept in the contact extra file."
   - id: R25b
     title: "Age-interval bounds"
-    prompt: "Age intervals follow the convention lower bound inclusive, upper bound exclusive (open-ended category: upper bound NA), and the dictionary states it."
+    prompt: "Age intervals follow the convention lower bound inclusive, upper bound exclusive and the dictionary states it. An open-ended category has a chosen number as its missing bound, and the dictionary says so and gives the number."
   - id: R25c
     title: "Survey day"
     prompt: "sday_id is the date on which the diary or questionnaire was filled in."
@@ -647,7 +648,7 @@ decisions:
   - id: Q34
     status: decided
     topic: "Age rules: whole numbers, interval bounds, open age bands"
-    decision: "Ages and bounds are whole numbers of completed years (0 for under one year). Lower bound inclusive, upper bound exclusive, stored as the questionnaire category limits; open-ended bands have NA as upper bound (accepted)."
+    decision: "Ages and bounds are whole numbers of completed years (0 for under one year). Lower bound inclusive, upper bound exclusive, stored as the questionnaire category limits; open-ended bands are closed with a number (0 as lower bound, a realistic upper bound such as 100) stated in the dictionary; one bound alone is an error (guideline 23 December 2026, replaces NA as upper bound)."
     where: "options.allow_open_age_interval; files.participant_common.columns[part_age_*]"
   - id: P11
     status: decided
@@ -1023,7 +1024,14 @@ rules:
           interval, or a lower bound above the upper bound.
         fix: >-
           Fill either the exact age or the interval and leave the other `NA`.
-          An open-ended category has an upper bound of `NA`.
+      open_interval:
+        check: >-
+          An age interval has a lower or an upper bound, but not both.
+        fix: >-
+          Close an open-ended category with a number: `0` without a lower bound,
+          a realistic upper bound such as `100` without an upper bound. State in
+          the dictionary that the category was open-ended and which bound was
+          chosen.
       empty_interval:
         check: >-
           The lower and upper bound are equal. The upper bound is exclusive,

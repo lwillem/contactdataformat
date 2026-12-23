@@ -261,9 +261,15 @@ rule_r10 <- function(ctx) {
       half <- which(xor(is.na(min), is.na(max)))
       if (length(half) > 0) {
         out[[length(out) + 1]] <- finding(
-          "R10", file = file, column = def$min, n_fail = length(half),
-          n_total = nrow(tab), rows = half,
-          message = "Age intervals need both a lower and an upper bound."
+          "R10", variant = "open_interval", file = file,
+          column = if (all(is.na(max[half]))) def$max else def$min,
+          n_fail = length(half), n_total = nrow(tab), rows = half,
+          message = paste0(
+            "Age intervals need both `", def$min, "` and `", def$max, "`: ",
+            "close an open-ended category with a number (`0` without a lower ",
+            "bound, a realistic value such as `100` without an upper bound) and ",
+            "state it in the dictionary."
+          )
         )
       }
     }

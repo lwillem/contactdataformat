@@ -1,6 +1,6 @@
 # contactdataformat 2.0.0 (unreleased)
 
-Implements guideline version 2.0 (22 December 2026).
+Implements guideline version 2.0 (23 December 2026).
 
 ## Changes that affect results
 
@@ -17,6 +17,11 @@ Implements guideline version 2.0 (22 December 2026).
 * New argument `existing = TRUE` with softer rules for datasets published
   before version 2.0: errors remain only where data cannot be read or linked.
 * Ages and age bounds are accepted up to 120 (was 110).
+* An age interval needs both bounds: one bound alone is an error (R10, variant
+  `open_interval`; was accepted). Close an open-ended category with a number
+  (`0` without a lower bound, a realistic upper bound such as `100`) and state
+  it in the dictionary. The example dataset now writes its intervals with an
+  exclusive upper bound (30-40, was 30-39).
 * A Zenodo version without `v` (`1.0`, `2`) is accepted (R36).
 * Warnings where the guideline text sets no requirement (were errors): postal
   codes, addresses, coordinates and municipalities (R27), a file named

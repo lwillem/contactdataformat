@@ -32,7 +32,7 @@ build_example_survey <- function(n_participants, with_holiday = FALSE) {
     hh_id = hh_id,
     part_age_exact = ifelse(use_interval, NA, age),
     part_age_est_min = ifelse(use_interval, 10 * (age %/% 10), NA),
-    part_age_est_max = ifelse(use_interval, 10 * (age %/% 10) + 9, NA),
+    part_age_est_max = ifelse(use_interval, 10 * (age %/% 10) + 10, NA),
     part_gender = sample(c("F", "M"), n_participants, replace = TRUE),
     stringsAsFactors = FALSE
   )
@@ -66,7 +66,7 @@ build_example_survey <- function(n_participants, with_holiday = FALSE) {
   contact$phys_contact <- sample(c(TRUE, FALSE), n, replace = TRUE)
   # a contact with an estimated age instead of an exact age
   contact$cnt_age_est_min[2] <- 30L
-  contact$cnt_age_est_max[2] <- 39L
+  contact$cnt_age_est_max[2] <- 40L
   contact$cnt_age_exact[2] <- NA_integer_
 
   hh <- data.frame(

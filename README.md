@@ -20,7 +20,8 @@ pak::pak("lwillem/contactdataformat")
 ## Usage
 
 [Checking a dataset](vignettes/checking-a-dataset.Rmd) walks through a check
-from start to finish. In short:
+from start to finish, and the [rule catalogue](vignettes/rules.Rmd) says what
+each rule checks and how to fix a finding. In short:
 
 ```r
 library(contactdataformat)
@@ -35,7 +36,8 @@ summary(report)
 as.data.frame(report)        # findings: rule_id, severity, file, column, ...
 report_write(report, "report.md")   # or .csv / .json
 
-list_rules()                 # rule catalogue (classes A, X, H, M)
+list_rules()                 # the rules (classes A, X, H, M)
+vignette("rules", package = "contactdataformat")   # what each rule checks and how to fix it
 open_decisions("open")       # guideline choices that are still open
 check_contact_data(path, waive = c(R21 = "group contacts are documented"))   # waive a rule, with a reason
 check_contact_data(path, smoke_test = FALSE)  # do not load with socialmixr (on by default)

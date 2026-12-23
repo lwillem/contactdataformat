@@ -705,6 +705,10 @@ decisions:
     decision: "Revised 2026-12-22: the guideline text does not require it, so identifier column names (R26) and a file named `restricted` in the dataset folder (R27) are warnings, as are geography columns (commit 510969f: be cautious)."
     where: "privacy.identifier_tokens_direct; privacy.identifier_tokens; rules.R26.severities.direct"
 
+# Each rule has a `catalogue`: for every variant of its findings, what is
+# checked (`check`) and how to fix it (`fix`), in Markdown. `{name}` is
+# replaced by the option of that name (`{socialmixr}` by the reference
+# version). vignettes/rules.Rmd is built from these entries.
 rules:
   - id: R01
     class: A
@@ -712,133 +716,630 @@ rules:
     severities: {unrecognised: note, file_name: warning}
     title: "Required files present and named NAMETAG_<name>; one participant_common and one contact_common file; dictionary is .xlsx/.xls; no CSV with another prefix"
     ref: "main.tex sec. 2.1, 2.2, 3"
+    catalogue:
+      missing_main:
+        check: >-
+          The participant or contact common file is missing, or no file name
+          ends with a known suffix, so that the NAMETAG cannot be determined.
+        fix: >-
+          Provide `NAMETAG_participant_common.csv` and
+          `NAMETAG_contact_common.csv`, both as `.csv` and with the same
+          prefix.
+      default:
+        check: >-
+          Another required file is missing (`hh_common`, `sday` or the
+          dictionary), files carry more than one NAMETAG, a file name does not
+          start with the NAMETAG, or the dictionary is misnamed or not a
+          `.xlsx`/`.xls` spreadsheet.
+        fix: >-
+          Add the missing file, start every file name with the same
+          `NAMETAG_`, name the dictionary `NAMETAG_dictionary.xlsx`, and
+          remove files of other datasets.
+      duplicate_common:
+        check: >-
+          More than one participant or contact common file. `socialmixr`
+          stacks all of them into one table.
+        fix: >-
+          Keep exactly one file of each: merge them, or move the others out of
+          the dataset.
+      file_name:
+        check: >-
+          A table is found under another name, such as `contacts_common.csv`
+          or `household_common.csv`. Its content is checked.
+        fix: >-
+          Rename the file to the guideline name, e.g.
+          `NAMETAG_contact_common.csv` or `NAMETAG_hh_common.csv`.
+      sday_extra:
+        check: >-
+          There is a `NAMETAG_sday_extra.csv` file. The survey-day file has no
+          extra file.
+        fix: >-
+          Move its variables to `NAMETAG_participant_extra.csv` and remove the
+          file.
+      dictionary_csv:
+        check: >-
+          A `.csv` dictionary sits next to the spreadsheet dictionary.
+        fix: >-
+          Remove the `.csv` dictionary from the dataset.
+      unrecognised:
+        check: >-
+          A CSV file that starts with the NAMETAG and is not part of the
+          guideline file set. This is allowed, but `socialmixr` only merges it
+          when it shares a column with the participant or contact table.
+        fix: >-
+          Nothing when the file is meant to be there. Variables needed for
+          analysis belong in an extra file.
   - id: R02
     class: A
     severity: error
     severities: {legacy_prefix: note, not_recommended: note}
     title: "NAMETAG: recommended form NAME_YEAR[_SUFFIX]; error only if unusable as a file name prefix"
     ref: "main.tex sec. 2.1"
+    catalogue:
+      default:
+        check: >-
+          The NAMETAG cannot be used as a file name prefix.
+        fix: >-
+          Use ASCII letters and digits, separated by underscores or hyphens,
+          e.g. `DOE_2012_BELGIUM`, on every file.
+      legacy_prefix:
+        check: >-
+          The NAMETAG starts with the year.
+        fix: >-
+          Datasets published earlier may keep it. New submissions use
+          `NAME_YEAR[_SUFFIX]`.
+      not_recommended:
+        check: >-
+          The NAMETAG does not have the recommended form `NAME_YEAR[_SUFFIX]`
+          in upper case.
+        fix: >-
+          Rename all files if the dataset is not published yet. The name is
+          accepted otherwise.
   - id: R04
     class: A
     severity: error
     title: "CSV format: UTF-8, comma, header, no row names, no empty cells, fields quoted only when necessary"
     ref: "main.tex sec. 2.3, 2.4"
+    catalogue:
+      default:
+        check: >-
+          A file cannot be read as CSV, has rows with a different number of
+          fields, is not UTF-8, uses another delimiter than a comma, or has
+          duplicated column names.
+        fix: >-
+          Save the file as UTF-8 with a comma as delimiter and one header row
+          with unique names.
+      minor:
+        check: >-
+          A byte-order mark, a first column that looks like exported row
+          names, empty or whitespace-only cells, or a common file without data
+          rows.
+        fix: >-
+          Save without byte-order mark and row names, write `NA` for missing
+          values, and include the data.
+      quoting:
+        check: >-
+          Fields are quoted without need, in the header or in the rows.
+        fix: >-
+          Quote only values with a comma, quote or line break, and never
+          booleans. `write_survey()` and `data.table::fwrite(x, file, na =
+          "NA")` do this; `write.csv()` quotes all text by default.
   - id: R05
     class: A
     severity: error
     severities: {}
     title: "Common files hold the required columns (optional ones may be absent), no others"
     ref: "main.tex sec. 3"
+    catalogue:
+      missing_key:
+        check: >-
+          A key column of a common or location file is missing (`part_id`,
+          `hh_id` or `cnt_id`).
+        fix: >-
+          Add the column, or rename the one that holds the key. Without it the
+          files cannot be linked.
+      default:
+        check: >-
+          A required column of a common file is missing.
+        fix: >-
+          Add the column, filled with `NA` if the variable was not collected.
+          Check the spelling of similar names.
+      alias:
+        check: >-
+          The older spelling `cont_id` or `part_age` is used.
+        fix: >-
+          Rename to `cnt_id` or `part_age_exact` in every file and in the
+          dictionary.
+      retired:
+        check: >-
+          A column of an earlier draft of the format, such as `cnt_age_multi`,
+          is still present.
+        fix: >-
+          Remove it. The category limits are held by `cnt_age_est_min` and
+          `cnt_age_est_max`.
+      misspelled:
+        check: >-
+          A column of a common file is a known other spelling of a specified
+          column, e.g. `participant_id`.
+        fix: >-
+          Rename it, or remove it when the specified column is present as
+          well.
+      misplaced:
+        check: >-
+          A common file holds a column of another table, e.g. `sday_id` in the
+          participant file.
+        fix: >-
+          Remove it here and keep it in its own file. A column in two tables
+          is merged twice.
+      extra:
+        check: >-
+          A common file holds a column that is not specified.
+        fix: >-
+          Move it to the extra file of the same entity (for the survey day:
+          `participant_extra`), or remove it.
+      order:
+        check: >-
+          The columns of a common file are not in the order of the guideline.
+          Only checked when the schema option `column_order` is `strict`.
+        fix: >-
+          Reorder the columns.
   - id: R06
     class: X
     severity: error
     severities: {shared: error}
     title: "Extra and location files: same keys, no common-file variables, no column in two files, panel_id in participant_extra"
     ref: "main.tex sec. 3"
+    catalogue:
+      default:
+        check: >-
+          The rows of an extra file and its common file do not match
+          one-to-one on the key, or the extra file repeats a column of its
+          common file.
+        fix: >-
+          Give one row for every key of the common file, and only other
+          variables in the extra file.
+      no_key:
+        check: >-
+          An extra file has no key column.
+        fix: >-
+          Add the key of the common file: `part_id`, `cnt_id` or `hh_id`.
+      shared:
+        check: >-
+          A column of an extra file also occurs in another file. `socialmixr`
+          merges on every shared column name.
+        fix: >-
+          Keep the variable in one file, or give the two variables different
+          names.
+      common_variable:
+        check: >-
+          An extra or location file holds a variable of a common file, such as
+          `country` or `hh_size`.
+        fix: >-
+          Move it to that common file.
+      panel_id:
+        check: >-
+          `panel_id` is present, but not in the participant extra file.
+        fix: >-
+          Provide `panel_id` in `participant_extra`.
   - id: R07
     class: A
     severity: error
     title: "Missing values only as NA, no placeholder codes"
     ref: "main.tex sec. 2.3"
+    catalogue:
+      default:
+        check: >-
+          A missing value written otherwise than `NA` (empty, `N/A`,
+          `unknown`, `null`, `-`, ...), in any column.
+        fix: >-
+          Write `NA`.
+      placeholder:
+        check: >-
+          A placeholder number ({placeholder_values}; for `hh_size` also 99)
+          in a numeric column.
+        fix: >-
+          Replace it by `NA`. When it is a real value, waive the rule with
+          that reason.
   - id: R08
     class: A
     severity: error
     severities: {legacy_boolean: error}
     title: "Column types: booleans TRUE/FALSE, dates YYYYMMDD, whole ages, decimal point, also in extra columns"
     ref: "main.tex sec. 2.4, 3"
+    catalogue:
+      default:
+        check: >-
+          A value does not have the type of its column (boolean, whole number,
+          number, household size), or `country` is `NA`.
+        fix: >-
+          Correct the value: booleans are `TRUE`/`FALSE`, ages are whole
+          numbers, `hh_size` is a count, `5+` or `nursing home`, and `country`
+          is required.
+      missing_key:
+        check: >-
+          `NA` in an identifier column.
+        fix: >-
+          Give every row its identifier. Without household information use
+          `hh_id = part_id`.
+      legacy_boolean:
+        check: >-
+          A boolean coded `0`/`1` (for `phys_contact` also `2`).
+        fix: >-
+          Convert 1 to `TRUE` and 0 to `FALSE`; in the POLYMOD coding of
+          `phys_contact`, 2 is `FALSE`.
+      extra_boolean:
+        check: >-
+          A column of an extra file that the dictionary types `boolean` holds
+          other values.
+        fix: >-
+          Use `TRUE`, `FALSE` or `NA`, or type the column `code`.
+      decimal_comma:
+        check: >-
+          A numeric column of an extra file uses a decimal comma.
+        fix: >-
+          Use a point as decimal separator.
+      extra_age:
+        check: >-
+          An age column of an extra file holds decimals.
+        fix: >-
+          Give ages in completed years, as whole numbers.
+      extra_date:
+        check: >-
+          A date in an extra or location file is written in another format,
+          such as `2012-03-04` or `04/03/2012`.
+        fix: >-
+          Write dates as `YYYYMMDD`.
   - id: R09
     class: A
     severity: error
     severities: {text: warning}
     title: "Enumerations and value ranges (a descriptive text in country is a warning)"
     ref: "main.tex sec. 3"
+    catalogue:
+      default:
+        check: >-
+          A value is not in the allowed list (gender `F`, `M`, `O`; ISO 3166-1
+          country code) or outside the range of its column (day, month, year,
+          `dayofweek` 0-6, `duration_exact` 0-1440, `hh_size`).
+        fix: >-
+          Recode to an allowed value, or `NA` when unknown.
+      text:
+        check: >-
+          `country` holds text instead of a country code.
+        fix: >-
+          Use the alpha-2 code for one country (`NAM` for Namibia). Keep text
+          only for several countries or a region, and describe it in the
+          dictionary.
   - id: R10
     class: A
     severity: error
     severities: {empty_interval: warning}
     title: "Age rules: exact xor interval, min < max (upper bound exclusive), 0-120"
     ref: "main.tex sec. 2.4, 3.1"
+    catalogue:
+      default:
+        check: >-
+          An age or age bound outside 0-120, an exact age together with an
+          interval, or a lower bound above the upper bound.
+        fix: >-
+          Fill either the exact age or the interval and leave the other `NA`.
+          An open-ended category has an upper bound of `NA`.
+      empty_interval:
+        check: >-
+          The lower and upper bound are equal. The upper bound is exclusive,
+          so the interval is empty.
+        fix: >-
+          Put a single age in the exact-age column, or give the next category
+          limit as upper bound.
   - id: R11
     class: H
     severity: warning
     title: "Age plausibility (share of missing ages)"
     ref: "main.tex sec. 3.1, 3.2"
+    catalogue:
+      default:
+        check: >-
+          More than {max_share_missing_participant_age} of the participants,
+          or more than {max_share_missing_contact_age} of the contacts, have
+          no age information.
+        fix: >-
+          Check that all age variables were converted. When age was not
+          collected, document it and waive the rule.
   - id: R12
     class: A
     severity: error
     title: "Survey day: valid YYYYMMDD, day/month/year match, weekday"
     ref: "main.tex sec. 3.4"
+    catalogue:
+      default:
+        check: >-
+          `sday_id` is not a valid date written as `YYYYMMDD`, or `day`,
+          `month` or `year` differ from it.
+        fix: >-
+          Write `sday_id` as eight digits and derive the other columns from
+          it.
+      weekday:
+        check: >-
+          `dayofweek` differs from the weekday of `sday_id`.
+        fix: >-
+          Derive `dayofweek` from `sday_id`, with 0 = Sunday.
   - id: R13
     class: A
     severity: error
     title: "Location logic: a contact has at least one TRUE location or all NA"
     ref: "main.tex sec. 3.2"
+    catalogue:
+      default:
+        check: >-
+          A contact has location values, but none of them is `TRUE`.
+        fix: >-
+          Set the closest location to `TRUE` (e.g. kindergarten sets
+          `cnt_school`). When the location is unknown, set all six to `NA`.
   - id: R14
     class: X
     severity: error
     severities: {scheme: note}
     title: "Every code is explained in the dictionary"
     ref: "main.tex sec. 3.2, 3.5"
+    catalogue:
+      default:
+        check: >-
+          A code used in `frequency_multi`, `duration_multi` or a column typed
+          `code` is not explained in the dictionary.
+        fix: >-
+          List every code with its meaning in `values`, e.g. `1 = daily; 2 =
+          weekly`.
+      scheme:
+        check: >-
+          The codes of `duration_multi` or `frequency_multi` differ from the
+          recommended codes 1-5.
+        fix: >-
+          Recode to the recommended scheme where possible, or keep your codes
+          with an explicit mapping.
   - id: R15
     class: X
     severity: error
     severities: {phantom: warning, type: warning, layout: warning, type_word: warning, order: warning, spacing: warning, boolean_coding: warning, code_type: warning, boolean_name: warning, skipped: note}
     title: "Dictionary: every column of every file, layout, order, types and required statements"
     ref: "main.tex sec. 3.5"
+    catalogue:
+      default:
+        check: >-
+          The dictionary lacks one of the columns `variable`, `description`,
+          `type`, `values`, a data file has no sheet, or a column is not
+          documented.
+        fix: >-
+          Add one sheet per data file, named as the file without NAMETAG and
+          `.csv`, with one row per column of the file.
+      age_convention:
+        check: >-
+          Age intervals are used and the dictionary does not say which bound
+          is included.
+        fix: >-
+          State that the lower bound is inclusive and the upper bound
+          exclusive.
+      hh_size_type:
+        check: >-
+          `hh_size` holds categories and the dictionary does not type it
+          `string` with its categories.
+        fix: >-
+          Set the type to `string` and list the categories in `values`.
+      hh_id_statement:
+        check: >-
+          `hh_id` equals `part_id` for every participant and the dictionary
+          does not say so.
+        fix: >-
+          State in the description of `hh_id` that it was set equal to
+          `part_id`.
+      phantom:
+        check: >-
+          The dictionary describes a variable that is not in the data file.
+        fix: >-
+          Remove the row, or write the name exactly as in the CSV header.
+      type:
+        check: >-
+          The dictionary type does not fit the type of a common column, or a
+          column typed `integer` or `numeric` holds other values.
+        fix: >-
+          Give the type of the guideline (identifiers and dates are `string`),
+          or correct the data.
+      layout:
+        check: >-
+          The header of a sheet is not in row 1, or its columns have other
+          names.
+        fix: >-
+          Put `variable`, `description`, `type`, `values` in row 1. Notes go
+          on an INDEX or README sheet.
+      type_word:
+        check: >-
+          A type other than `integer`, `numeric`, `string`, `boolean` or
+          `code`.
+        fix: >-
+          Use one of these five words; dates are `string`.
+      order:
+        check: >-
+          The variables of a sheet are not in the order of the data file.
+        fix: >-
+          Reorder the rows of the sheet.
+      spacing:
+        check: >-
+          A variable name has extra spaces.
+        fix: >-
+          Write the name exactly as in the CSV header.
+      boolean_coding:
+        check: >-
+          A yes/no variable is documented with the codes 0/1 or with yes/no.
+        fix: >-
+          Use `TRUE`/`FALSE` in the data and in `values` (`TRUE = yes; FALSE =
+          no`). With more categories, type it `code`.
+      code_type:
+        check: >-
+          A column of an extra file is typed `string` or as a number, while
+          `values` lists its categories.
+        fix: >-
+          Type it `code` and list every value.
+      boolean_name:
+        check: >-
+          A column that the guideline appendix gives as boolean is documented
+          with another type.
+        fix: >-
+          Type it `boolean` with `TRUE`/`FALSE`/`NA` in the data; other answer
+          categories go in a separate `code` column.
+      skipped:
+        check: >-
+          The dictionary was not evaluated: none was supplied, it could not be
+          read, or package `readxl` is not installed.
+        fix: >-
+          Install `readxl`, or save the dictionary as a valid spreadsheet.
   - id: R16
     class: A
     severity: error
     title: "Key uniqueness and non-missing keys"
     ref: "main.tex sec. 2.2, 3"
+    catalogue:
+      default:
+        check: >-
+          A key that must be unique occurs more than once.
+        fix: >-
+          Keep one row per key. In panel studies every survey occasion has its
+          own `part_id` and shares the `panel_id`.
   - id: R17
     class: X
     severity: error
     title: "Foreign-key integrity across files"
     ref: "main.tex sec. 2.2"
+    catalogue:
+      default:
+        check: >-
+          A key refers to a row that does not exist: `hh_id` of a participant,
+          or `part_id` of a contact, survey day or location.
+        fix: >-
+          Add the missing rows, or correct the key.
   - id: R18
     class: X
     severity: error
     severities: {zero_contacts: note}
     title: "Every participant has a survey-day row; zero-contact participants kept"
     ref: "main.tex sec. 3.1, 3.4"
+    catalogue:
+      default:
+        check: >-
+          A participant has no row in the survey-day file.
+        fix: >-
+          Add one row per `part_id`, with `sday_id` `NA` when the date is
+          unknown.
+      zero_contacts:
+        check: >-
+          Number of participants without any contact.
+        fix: >-
+          Nothing: they stay in the participant file. Check that no contacts
+          were lost.
   - id: R19
     class: X
     severity: warning
     title: "Household size is not smaller than the individuals (panel_id, else part_id) among its participants"
     ref: "main.tex sec. 3.3"
+    catalogue:
+      default:
+        check: >-
+          `hh_size` is smaller than the number of individuals of the household
+          among the participants.
+        fix: >-
+          Correct `hh_size` or `hh_id`, or document the exception.
   - id: R20
     class: X
     severity: warning
     severities: {summary: note}
     title: "Panel ids: one individual, distinct part_id per wave"
     ref: "main.tex sec. 2.5"
+    catalogue:
+      default:
+        check: >-
+          One `panel_id` has several `part_id` values on the same survey day.
+        fix: >-
+          Look for diaries entered twice or a wrong `panel_id`.
+      summary:
+        check: >-
+          Number of individuals, and of individuals with more than one
+          `part_id`.
+        fix: >-
+          Nothing; compare with the design of the study.
   - id: R41
     class: X
     severity: error
     title: "A part_id belongs to one panel_id only, in every file that carries it"
     ref: "main.tex sec. 2.5"
+    catalogue:
+      default:
+        check: >-
+          A `part_id` is linked to more than one `panel_id`, or two files give
+          it a different `panel_id`.
+        fix: >-
+          Give each survey occasion its own `part_id` and each individual one
+          `panel_id`.
   - id: R42
     class: H
     severity: warning
     title: "Household size is plausible (not above max_plausible_hh_size)"
     ref: "main.tex sec. 3.3"
+    catalogue:
+      default:
+        check: >-
+          `hh_size` is above {max_plausible_hh_size}.
+        fix: >-
+          Look for typing errors. Write an institutional household as `nursing
+          home`.
   - id: R43
     class: H
     severity: note
     severities: {location: warning}
     title: "Columns that are entirely NA (a whole location group NA is a warning)"
     ref: "main.tex sec. 3"
+    catalogue:
+      location:
+        check: >-
+          All location columns are entirely `NA`, so no contact matrix by
+          location can be made.
+        fix: >-
+          Check that the locations were converted. Nothing when they were not
+          collected.
+      default:
+        check: >-
+          A column of a common file is entirely `NA`.
+        fix: >-
+          Check that the variable was converted. Nothing when it was not
+          collected.
   - id: R44
     class: H
     severity: warning
     title: "Share of participants without a survey date (sday_id = NA)"
     ref: "main.tex sec. 3.4"
+    catalogue:
+      default:
+        check: >-
+          More than {max_share_missing_sday} of the participants have no
+          survey date.
+        fix: >-
+          Recover the dates where possible; weekday and holiday analyses need
+          them.
   - id: R45
     class: X
     severity: warning
     severities: {age: warning}
     title: "Panel ids: same individual keeps gender and a plausible age over time"
     ref: "main.tex sec. 2.5"
+    catalogue:
+      default:
+        check: >-
+          One `panel_id` has more than one `part_gender`.
+        fix: >-
+          Correct the gender or the `panel_id`.
+      age:
+        check: >-
+          The exact age of one `panel_id` decreases, or changes more than the
+          time between the survey dates.
+        fix: >-
+          Correct the age, the date or the `panel_id`.
   # Content (plausibility) rules from the Flanders 2010 validation (V-checks). They start as
   # warnings: a rule is promoted to error only after it ran on several datasets without false
   # positives (see the incremental approach in dev/).
@@ -848,83 +1349,374 @@ rules:
     severities: {future: error, weekdays: note}
     title: "Survey dates are plausible (not in the future, not before min_survey_year); dayofweek filled when the date is known"
     ref: "main.tex sec. 3.4"
+    catalogue:
+      future:
+        check: >-
+          A survey date lies in the future.
+        fix: >-
+          Correct the date.
+      default:
+        check: >-
+          A survey date lies before {min_survey_year}.
+        fix: >-
+          Look for a typing error in the year.
+      dayofweek_missing:
+        check: >-
+          The survey date is known and `dayofweek` is `NA`.
+        fix: >-
+          Derive `dayofweek` from `sday_id`.
+      weekdays:
+        check: >-
+          With at least {min_dates_for_weekday_check} survey dates, some day
+          of the week never occurs.
+        fix: >-
+          Nothing when the survey covers only some days; otherwise check the
+          dates.
   - id: R47
     class: H
     severity: warning
     severities: {mixed: note}
     title: "Holiday indicator is filled when the date is known; one value per date unless calendars differ by region"
     ref: "main.tex sec. 3.4"
+    catalogue:
+      default:
+        check: >-
+          The survey date is known and `holiday` is `NA`.
+        fix: >-
+          Fill `holiday` from one calendar for the whole survey.
+      mixed:
+        check: >-
+          One date is both `TRUE` and `FALSE` as `holiday`.
+        fix: >-
+          Nothing when school holidays differ by region (say so in the
+          dictionary); otherwise use one calendar.
   - id: R48
     class: H
     severity: warning
     severities: {duplicated_diary: note}
     title: "Contact content: no work contacts of participants under min_work_contact_age; no diary that equals another diary"
     ref: "main.tex sec. 3.2"
+    catalogue:
+      work_child:
+        check: >-
+          A participant younger than {min_work_contact_age} has work contacts.
+        fix: >-
+          Look for pupils or teachers reported as work contacts, or an error
+          in the age.
+      duplicated_diary:
+        check: >-
+          Two participants with at least {min_distinct_duplicate_diary}
+          different contact entries have exactly the same contacts.
+        fix: >-
+          Look for a diary entered twice, or a multi-day diary that needs one
+          `part_id` per day. It can be chance when the contact variables are
+          coarse.
   - id: R21
     class: H
     severity: warning
     severities: {imputed: note}
     title: "Contact count plausibility"
     ref: "main.tex sec. 3.2"
+    catalogue:
+      default:
+        check: >-
+          A participant has more than {max_contacts_per_participant} contacts,
+          or more than {max_share_zero_contact_participants} of the
+          participants have none.
+        fix: >-
+          Look for aggregated or imputed contacts (flag them with
+          `cnt_imputed`) and for lost contacts. Waive the rule when the
+          numbers are real.
+      imputed:
+        check: >-
+          Share of the contacts flagged as imputed.
+        fix: >-
+          Nothing; information for the user of the data.
   - id: R22
     class: A
     severity: error
     severities: {skipped: note}
     title: "socialmixr smoke test (load_survey, contact_matrix)"
     ref: "main.tex sec. 4"
+    catalogue:
+      default:
+        check: >-
+          `socialmixr` cannot load the files or compute a contact matrix, or
+          warns about deprecated input.
+        fix: >-
+          Solve the other errors first; the message of `socialmixr` says what
+          failed.
+      skipped:
+        check: >-
+          The smoke test was not run (tables in memory, or `socialmixr` not
+          installed), or the installed `socialmixr` is older than
+          {socialmixr}.
+        fix: >-
+          Check the folder with `socialmixr` {socialmixr} or later installed.
   - id: R23
     class: A
     severity: error
     title: "Imputation or aggregation is flagged"
     ref: "main.tex sec. 3.2, appendix A"
+    catalogue:
+      default:
+        check: >-
+          `cnt_imputed` holds a value other than `TRUE`, `FALSE` or `NA`.
+        fix: >-
+          Code imputed or aggregated contacts `TRUE` and all others `FALSE`.
   - id: R25
     class: M
     severity: manual
     title: "Convention-dependent decisions are documented"
     ref: "main.tex sec. 3, 5"
+    catalogue:
+      default:
+        check: >-
+          Items that software cannot judge, listed under *Manual checklist*
+          below. They never change the status.
+        fix: >-
+          Go through the items and document your conventions in the
+          dictionary.
   - id: R26
     class: H
     severity: warning
     severities: {direct: warning}
     title: "No personal identifiers among column names"
     ref: "main.tex sec. 3"
+    catalogue:
+      direct:
+        check: >-
+          A column name suggests a direct personal identifier, such as a name,
+          e-mail address, phone number or birth date.
+        fix: >-
+          Remove the column before the dataset is published.
+      default:
+        check: >-
+          A column name holds the word `name`.
+        fix: >-
+          Remove it, or say in the dictionary why it is not a personal
+          identifier.
   - id: R27
     class: A
     severity: warning
     severities: {restricted_file: warning}
     title: "Privacy scan: postal codes, addresses, coordinates, municipality or a restricted file in the dataset"
     ref: "main.tex sec. 3"
+    catalogue:
+      default:
+        check: >-
+          A column name indicates geography (postal code, address,
+          coordinates, municipality, NIS code), or a file name suggests a
+          geography file.
+        fix: >-
+          Judge the risk of reidentification: leave the information out or
+          make it coarser. A separate `participant_location` file keeps it
+          apart.
+      restricted_file:
+        check: >-
+          A file named `restricted` is inside the dataset folder. `socialmixr`
+          would load it with the survey.
+        fix: >-
+          Move it out of the folder.
+      zip_values:
+        check: >-
+          A column outside the specification holds values that look like
+          four-digit postal codes.
+        fix: >-
+          Judge the risk of reidentification before publishing them.
+      coords_values:
+        check: >-
+          Two columns hold values that look like latitude and longitude.
+        fix: >-
+          Judge the risk of reidentification before publishing coordinates.
   - id: R34
     class: X
     severity: warning
     severities: {json: error}
     title: "Dataset hygiene: no CSV that socialmixr would merge unintentionally, at most one JSON"
     ref: "main.tex sec. 2.2"
+    catalogue:
+      default:
+        check: >-
+          A CSV file outside the file set shares a column with the survey
+          tables (so `socialmixr` merges it), repeats `part_id`, or has the
+          same columns as another such file.
+        fix: >-
+          Remove the file, or move its variables to an extra file.
+      json:
+        check: >-
+          More than one `.json` file. `socialmixr` takes the first one as the
+          citation.
+        fix: >-
+          Keep at most one `.json` file.
   - id: R35
     class: A
     severity: error
     severities: {skipped: note, dictionary_csv: note, other_file: note}
     title: "Merge simulation: socialmixr load keeps row counts, no merge warnings"
     ref: "main.tex sec. 4"
+    catalogue:
+      default:
+        check: >-
+          `socialmixr` reports a merge problem, or the number of participants
+          or contacts changes on loading.
+        fix: >-
+          Check that keys are unique and match the common files, and that no
+          other file shares column names.
+      dictionary_csv:
+        check: >-
+          `socialmixr` tries to merge a `.csv` dictionary.
+        fix: >-
+          Use a spreadsheet dictionary.
+      other_file:
+        check: >-
+          `socialmixr` leaves out a CSV file outside the guideline file set.
+        fix: >-
+          Nothing when it is not needed for analysis. Otherwise move its
+          variables to an extra file.
+      skipped:
+        check: >-
+          The merge simulation was not run (tables in memory, or `socialmixr`
+          not installed).
+        fix: >-
+          Check the folder with `socialmixr` installed.
   - id: R36
     class: A
     severity: error
     severities: {title_content: error, creators_name: error, version: error, doi: warning, references: note, license_other: note, keywords: note, affiliation: note, nametag_creator: note}
     title: "Zenodo metadata: NAMETAG_reference.json of a downloaded record, or check_zenodo_record(); no finding for a local folder without it"
     ref: "main.tex sec. 5"
+    catalogue:
+      title:
+        check: >-
+          The Zenodo title is missing.
+        fix: >-
+          Name the survey, the country and the period of data collection.
+      title_content:
+        check: >-
+          The title holds a version number or a NAMETAG.
+        fix: >-
+          Remove it; the version has its own field.
+      creators:
+        check: >-
+          The dataset has no creators.
+        fix: >-
+          Add the authors as persons.
+      creators_name:
+        check: >-
+          A creator is not written as `Family name, Given names`.
+        fix: >-
+          Enter every author as a person; do not enter organisations.
+      year:
+        check: >-
+          The publication year is missing or not plausible.
+        fix: >-
+          Set the publication date on Zenodo.
+      version:
+        check: >-
+          The version is missing or not numeric.
+        fix: >-
+          Use a scheme such as `v1.0`, `v1.1`.
+      doi:
+        check: >-
+          The DOI is missing or not a Zenodo DOI.
+        fix: >-
+          Use the DOI of the published Zenodo dataset.
+      references:
+        check: >-
+          No references are given (recommended).
+        fix: >-
+          Add the publications that describe the survey, one per entry.
+      type:
+        check: >-
+          The resource type is not Dataset (checked by
+          `check_zenodo_record()`).
+        fix: >-
+          Set the resource type to *Dataset*.
+      description:
+        check: >-
+          The description is missing (checked by `check_zenodo_record()`).
+        fix: >-
+          Describe the design, the sample, the period and the geographic
+          scope.
+      community:
+        check: >-
+          The dataset is not in the Social Contact Data community (checked by
+          `check_zenodo_record()`).
+        fix: >-
+          Add the community to the Zenodo dataset.
+      license:
+        check: >-
+          No licence is stated (checked by `check_zenodo_record()`).
+        fix: >-
+          State an open licence; CC BY 4.0 is recommended.
+      license_other:
+        check: >-
+          The licence is not CC BY 4.0 (checked by `check_zenodo_record()`).
+        fix: >-
+          Nothing when the licence is open.
+      access:
+        check: >-
+          The access right is not open (checked by `check_zenodo_record()`).
+        fix: >-
+          Make the dataset and its files open; they are downloaded without
+          authentication.
+      files:
+        check: >-
+          The dataset has no files (checked by `check_zenodo_record()`).
+        fix: >-
+          Upload the data files and the dictionary.
+      nametag_creator:
+        check: >-
+          The NAME of the NAMETAG is not the family name of the first creator
+          (checked by `check_zenodo_record()`).
+        fix: >-
+          Nothing when NAME is the study name or the first author of the
+          earliest publication.
+      keywords:
+        check: >-
+          No keywords are given (checked by `check_zenodo_record()`).
+        fix: >-
+          Add e.g. `social contacts`, `contact data`, `contact matrix`.
+      affiliation:
+        check: >-
+          A creator has no affiliation and no creator has an ORCID iD (checked
+          by `check_zenodo_record()`).
+        fix: >-
+          Add affiliations and ORCID iDs.
   - id: R37
     class: A
     severity: error
     planned: true
     title: "Silent-failure columns exist under exact names (currently covered by R05)"
     ref: "main.tex sec. 3"
+    catalogue:
+      default:
+        check: >-
+          Planned, not implemented: columns that fail silently when misnamed.
+          Missing columns are reported by R05.
+        fix: >-
+          See R05.
   - id: R40
     class: X
     severity: error
     title: "One spelling of the contact ID (cnt_id or legacy cont_id) per dataset"
     ref: "main.tex sec. 2.2"
+    catalogue:
+      default:
+        check: >-
+          The contact ID is spelled `cnt_id` in one file and `cont_id` in
+          another. `socialmixr` then drops the extra columns.
+        fix: >-
+          Use `cnt_id` in all files and in the dictionary.
   - id: R39
     class: A
     severity: error
     title: "Silent-wrong-result values beyond R08-R10 (diary_weight numeric, no NA)"
     ref: "main.tex sec. appendix A"
+    catalogue:
+      default:
+        check: >-
+          `diary_weight` holds text or missing values.
+        fix: >-
+          Give a number for every participant, or drop the column.

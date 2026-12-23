@@ -33,6 +33,13 @@ Implements guideline version 2.0 (22 December 2026).
   warning when socialmixr would merge it).
 * Rule R38 (integer or string identifiers) is removed.
 
+## Rule catalogue
+
+* New vignette `vignette("rules")`: for every rule and every kind of finding,
+  what is checked, how to fix it and the severity for new and existing
+  datasets. It is built from the schema, where each rule now has a `catalogue`
+  block.
+
 ## New checks
 
 * Errors: fields quoted without need, including booleans (R04); a

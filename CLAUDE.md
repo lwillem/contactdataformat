@@ -8,7 +8,7 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 **Working here means updating the checker code in this repository, and nothing else.** Do not change any file outside it: not `main.tex` or other guideline documents, not datasets, not data-cleaning scripts, not other repositories. Reading them is fine. Put output of test runs in the session's temporary folder. When something outside needs a change (guideline wording, a dataset fix), describe it in the chat or in the plan and leave it to the user.
 
 ## Start here
-- Where it stands (23 December 2026): 2.0.0 is on `main` (pull requests up to 6), not released. The rule catalogue vignette (`vignettes/rules.Rmd`) is added; next: release.
+- Where it stands (23 December 2026): 2.0.0 is on `main` with the rule catalogue vignette (`vignettes/rules.Rmd`, pull requests up to 7), not released. Next: release.
 - State, open decisions and next steps (guideline 2.0): `dev/PLAN_checker_261222.docx` (source: `dev/PLAN_checker_261222.md`, git-ignored), then `NEWS.md`.
 - Rule table, appendix and wording of every rule are in `main.tex`; the checker and the text must stay aligned (thresholds, messages, `guideline_ref` pointing to `main.tex` sections).
 
@@ -29,10 +29,11 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 - Extra columns the guideline appendix gives as boolean (`boolean_columns` in the schema, e.g. `is_facemask`) are asked to be `boolean` (R15 `boolean_name`, warning), not `code`. The list follows the appendix of `main.tex`.
 - These type warnings read `values`: a column with an empty cell, or with labels spelled differently from the data, is not flagged.
 - The `socialmixr` smoke test is on by default (`smoke_test = TRUE`). A guideline file that cannot be merged is an error, another CSV file a note. Text from other packages goes through `hide_sensitive_values()`.
-- Every kind of finding has a `catalogue` entry (`check`, `fix`) under its rule in the schema, with option thresholds written as `{option_name}`. A finding without an entry fails the tests (`tests/testthat/setup-catalogue.R`).
+- Every kind of finding has a `catalogue` entry (`check`, `fix`) under its rule in the schema, with option thresholds written as `{option_name}`. A finding without an entry fails the tests (`tests/testthat/setup-catalogue.R`). Age, duration and code ranges and the `hh_size` placeholder are typed into these texts: change them together with the schema.
 - No rule is stricter than the text: identifier column names (R26), a `restricted` file (R27) and other table names (R01) are warnings.
 
 ## Open and not built
+- Before the release: the user reads the catalogue `check` and `fix` texts. A report shows the rule id and no variant name, so an entry is matched by its message.
 - Not decided: reserved names for derived contact counts (`n_contacts`, `n_contacts_<location>`), see the plan.
 - Not run: live `check_zenodo_record()` call, and the download test in `test-smoke.R`.
 

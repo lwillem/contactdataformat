@@ -159,6 +159,28 @@ test_that("R10: an open-ended age category needs a chosen bound", {
   expect_clean(check_survey(no_upper, schema = schema))
 })
 
+test_that("dayofweek is a code variable from 0 to 6", {
+  text <- valid_survey()
+  text$sday$dayofweek <- as.character(text$sday$dayofweek)
+  text$sday$dayofweek[1] <- "Monday"
+  expect_identical(only_rule(check_survey(text), "R09")$column, "dayofweek")
+
+  typed <- valid_survey()
+  row <- typed$dictionary$variable == "dayofweek"
+  expect_identical(typed$dictionary$type[row], "code")
+  typed$dictionary$type[row] <- "integer"
+  found <- only_rule(check_survey(typed), "R15")
+  expect_identical(found$column, "dayofweek")
+  expect_identical(found$severity, "warning")
+
+  # every code in the data is listed in `values`
+  unlisted <- valid_survey()
+  unlisted$dictionary$values[row] <- "0-6"
+  found <- only_rule(check_survey(unlisted), "R14")
+  expect_identical(found$column, "dayofweek")
+  expect_identical(found$severity, "error")
+})
+
 test_that("R11: share of missing ages is a warning", {
   tables <- valid_survey()
   tables$participant$part_age_exact[1:6] <- NA

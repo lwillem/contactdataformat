@@ -418,9 +418,10 @@ files:
         range: [1900, 2100]
         description: "Four-digit calendar year of sday_id"
       - name: dayofweek
-        type: integer
+        type: code
         nullable: true
-        range: [0, 6]
+        enum: ["0", "1", "2", "3", "4", "5", "6"]
+        na_hint: "Use 0 (Sunday) to 6 (Saturday)"
         common_mistakes: [weekday, day_of_week]
         description: "Day of week derived from sday_id, 0 = Sunday ... 6 = Saturday; NA if sday_id is NA"
       - name: holiday

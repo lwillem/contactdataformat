@@ -18,7 +18,7 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 - `tests/testthat/`: tests use synthetic fixtures only (`helper-fixtures.R`, `fixtures/`). `dev/` (git-ignored) is an archive of old data-cleaning scripts, runners and runs: apart from the current plan, do not use it and add nothing to it, unless the user points to a folder there (e.g. a local dataset to check: read it, print counts only). Real datasets may be read for testing; reports from such runs go to the session's temporary folder.
 
 ## Format decisions to keep (do not re-derive)
-- Guideline 2.0 text wins (aligned with commit `e65d89b`). "Must" and required formats = error; recommendations and dictionary layout = warning. `existing = TRUE` (published datasets) keeps errors only for unreadable or unlinkable data (`existing_datasets` in the schema).
+- Guideline 2.0 text wins (aligned with commit `4565627`). "Must" and required formats = error; recommendations and dictionary layout = warning. `existing = TRUE` (published datasets) keeps errors only for unreadable or unlinkable data (`existing_datasets` in the schema).
 - Report status `MANDATORY UPDATES NEEDED` replaces FAIL.
 - Files: one participant and one contact common file; `contacts_common`, `household_common` are read and their name is a warning. The survey-day file has no extra file. Location columns in `participant_extra` or `NAMETAG_participant_location.csv`; geography is a warning (R27).
 - Ages 0-120. An age interval needs both bounds (R10 error); the checker cannot tell which categories were open-ended, so the dictionary statement on them is a manual item (R25b). Booleans TRUE/FALSE only; dates YYYYMMDD; fields quoted only when needed; `country` never NA; `dayofweek` 0 = Sunday. `hh_size` is a count, `5+` or `nursing home`.
@@ -40,7 +40,7 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 ## Workflow
 - Smoke tests: the `socialmixr` tests on synthetic data also run on CI; the version and download tests (`test-smoke.R`) are local only. The download test needs `CONTACTDATAFORMAT_SMOKE_DOI` and the user's go-ahead for the download.
 - After a rule change, count what it does on the test datasets: run a copy of `../contact_data_guidelines/test/regression.R` that writes to the session's temporary folder, and print counts only.
-- Before committing: `devtools::test()` (last known: 898 expectations pass, 2 skips: `CONTACTDATAFORMAT_FLANDERS_DIR` and `CONTACTDATAFORMAT_SMOKE_DOI` are not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
+- Before committing: `devtools::test()` (last known: 910 expectations pass, 2 skips: `CONTACTDATAFORMAT_FLANDERS_DIR` and `CONTACTDATAFORMAT_SMOKE_DOI` are not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
 - Real data never goes in this repo; local data paths stay outside the package. Messages hold counts and row numbers, never identifiers or geography values.
 - Do not commit or push unless the user asks. On `main`, branch first; merge through a pull request.
 - CI (`R-CMD-check`, `lint`) runs on pull requests into `main` and on `main`. Lint the way CI does, with the package installed: `R CMD INSTALL --library=<temp> .`, then `lintr::lint_package()` with that library first in `.libPaths()`; `load_all()` alone hides findings.

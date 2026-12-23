@@ -228,6 +228,12 @@ test_that("parse_codes understands common dictionary notations", {
   expect_equal(parse_codes("1: daily, 2: weekly, 3: monthly"),
                c("1", "2", "3"))
   expect_equal(parse_codes("0=no\n1=yes"), c("0", "1"))
+  expect_equal(parse_codes("1 = a 2 = b 3 = c"), c("1", "2", "3"))
+  expect_equal(parse_codes("0:no 1:yes"), c("0", "1"))
+  expect_equal(parse_codes("-1: none 1 : age<=12y, 2 : age>12y"),
+               c("-1", "1", "2"))
+  expect_equal(parse_codes("'1' = a '2' = b"), c("1", "2"))
+  expect_equal(parse_codes("1 = before 12:00; 2 = 1-2 times"), c("1", "2"))
   expect_equal(parse_codes("free text"), character())
   expect_equal(parse_codes(NA), character())
 })

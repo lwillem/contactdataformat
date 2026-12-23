@@ -112,9 +112,12 @@ file.edit(system.file("examples", "run_check_example.R",
 ## Booleans: TRUE/FALSE only
 
 Yes/no variables (locations, `phys_contact`, `holiday`, ...) are written as
-`TRUE` or `FALSE`, and nothing else. The legacy `0`/`1` coding of older records
+`TRUE` or `FALSE`, and nothing else. The legacy `0`/`1` coding of older datasets
 (POLYMOD, CoMix, Zenodo v1.2) and text codes such as `Y`/`N` or `yes`/`no` are
-errors (rule R08), because filters would silently match nothing.
+errors (rule R08), because filters would silently match nothing. A dictionary
+that documents a yes/no variable with the codes 0 and 1, such as `0: no 1: yes`,
+gives a warning (rule R15), also for an extra column that is not typed
+`boolean`. Categories such as `0 = female; 1 = male` are not flagged.
 
 ```{r boolean}
 legacy <- example_survey()
@@ -128,7 +131,8 @@ as.data.frame(check_tables(legacy$participant, legacy$contact, legacy$hh,
 
 By default every "must" of the guideline is an error. For a dataset that was
 published before guideline version 2.0, use `existing = TRUE`: errors remain
-only where the data cannot be read or linked. Every other error becomes a warning.
+only where the data cannot be read, linked or loaded by `socialmixr`. Every other
+error becomes a warning.
 
 ```{r existing}
 check_contact_data(bad, quiet = TRUE)$counts[c("error", "warning")]
@@ -186,7 +190,14 @@ coordinates, because of the risk of reidentification, and about a file named
 
 Every check of a folder also loads the files with `socialmixr::load_survey()`
 and computes a small contact matrix (rules R22 and R35), when `socialmixr` is
-installed. Use `smoke_test = FALSE` to leave this out.
+installed. Use `smoke_test = FALSE` to leave this out. Without `socialmixr` both
+rules report a note that they were skipped.
+
+`socialmixr` merges an extra CSV file only if it shares a column with the
+participant or contact table and the merge does not duplicate rows. Otherwise the
+content is not part of the loaded data: for a guideline file this is an error, for
+another CSV file a note. Identifiers and other sensitive values in the messages
+of `socialmixr` are replaced by `<value>`.
 
 ```{r smoke, eval = requireNamespace("socialmixr", quietly = TRUE)}
 check_contact_data(dir, quiet = TRUE)$status

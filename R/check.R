@@ -19,7 +19,7 @@
 #'   `"waived"` and do not affect the status.
 #' @param existing If `TRUE`, apply the softer rules for a dataset that was
 #'   published before this guideline version: an error remains only where the
-#'   data cannot be read or linked. New submissions are
+#'   data cannot be read, linked or loaded by socialmixr. New submissions are
 #'   checked with `FALSE` (the default).
 #' @param smoke_test If `TRUE` (default), also load the files with
 #'   `socialmixr::load_survey()` and compute a small contact matrix (rules R22
@@ -63,7 +63,8 @@ check_contact_data <- function(path,
 #'
 #' In-memory variant of [check_contact_data()] for scripts and tests. File
 #' level rules (file names, encoding, delimiter) do not apply; all other rules
-#' run on the supplied tables.
+#' run on the supplied tables. The socialmixr smoke test needs files on disk, so
+#' it is not run.
 #'
 #' @param participant,contact,hh,sday Data frames for the participant, contact,
 #'   household and survey-day common files. `hh` and `sday` may be `NULL`, in

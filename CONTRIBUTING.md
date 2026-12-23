@@ -19,7 +19,12 @@ Thank you for helping. A few conventions keep the package consistent with
 * **Privacy.** Never commit real survey data or restricted geography files
   (ZIP codes, coordinates). Tests use synthetic data only. Local checks
   against real data read the folder from the environment variable
-  `CONTACTDATAFORMAT_FLANDERS_DIR` and are skipped when it is unset.
+  `CONTACTDATAFORMAT_FLANDERS_DIR` and are skipped when it is unset. Report
+  messages never quote identifiers or geography values; text copied from another
+  package goes through `hide_sensitive_values()`.
+* **Smoke tests.** Tests that load synthetic data with `socialmixr` also run on
+  GitHub. Tests that depend on CRAN or Zenodo (`test-smoke.R`) start with
+  `skip_unless_local_smoke()` and run on your own machine only.
 * **Style.** Run `lintr::lint_package()` and keep code lintr-clean; use
   snake_case names (no dotted argument names), roxygen2 with markdown, US
   English, UTF-8.

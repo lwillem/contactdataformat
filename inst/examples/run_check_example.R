@@ -26,7 +26,7 @@ library(contactdataformat)
 
 data_dir   <- "path/to/your/datasets"   # <- change this
 output_dir <- NULL                      # NULL: a folder 'check_reports' next to / inside data_dir
-smoke_test <- FALSE                     # TRUE: also load each dataset with socialmixr (slower)
+smoke_test <- TRUE                      # FALSE: do not load each dataset with socialmixr
 
 ## ---- 3. Run the checks, write the reports, print the summary ------------ ##
 

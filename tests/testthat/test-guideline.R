@@ -318,3 +318,89 @@ test_that("a code with a non-ASCII character can be checked in a C locale", {
   expect_false(any(grepl("could not be evaluated",
                          as.data.frame(report)$message)))
 })
+
+test_that("R15: 0/1 codings of yes/no variables are recognised", {
+  yes <- c("0: no 1: yes", "1: yes 0: no", "1=yes (skin contact); 0=no.",
+           "1 = chronic condition, 0 = no chronic condition",
+           "1 = ili symtpoms, 0 = no ili symptoms",
+           "1 = telework; 0 = non-telework", "0/1", "1, 0", "0 = false; 1 = true")
+  no <- c("1 = male, 0 = female", "1 = urban; 0 = rural",
+          "0:once 1: more than once", "1 = onsite; 0 = offsite",
+          "1 = sportsbar; 0 = others", "0 = no\n1 = partly\n2 = fully",
+          "TRUE = yes; FALSE = no", "integer", NA)
+  expect_true(all(vapply(yes, boolean_coded_01, TRUE)))
+  expect_false(any(vapply(no, boolean_coded_01, TRUE)))
+  # a boolean variable: any 0/1 coding counts
+  expect_true(boolean_coded_01("0 = regular day; 1 = holiday", boolean = TRUE))
+})
+
+test_that("R15: a yes/no variable documented as 0/1 is a warning", {
+  tables <- valid_survey()
+  n <- nrow(tables$participant_extra)
+  tables$participant_extra$smoker <- rep(c(TRUE, FALSE), length.out = n)
+  tables <- redocument(tables)
+  row <- tables$dictionary$variable == "smoker"
+  tables$dictionary$type[row] <- "code"
+  tables$dictionary$values[row] <- "0: no 1: yes"
+  report <- check_survey(tables)
+  f <- as.data.frame(report)
+  f <- f[f$rule_id == "R15" & grepl("yes/no variable", f$message), ]
+  expect_equal(f$severity, "warning")
+  expect_match(f$message, "smoker")
+})
+
+test_that("R15: yes/no and category lists in values", {
+  expect_true(all(vapply(c("Yes, No", "yes/no", "y; n", "yes = a, no = b",
+                           "\"Yes\", \"No\""), yes_no_coded, TRUE)))
+  expect_false(any(vapply(c("yes, no, unknown", "TRUE, FALSE", "1 = yes; 2 = no",
+                            "free text", NA), yes_no_coded, TRUE)))
+  expect_equal(value_items("\"a b\", \" c\", NA"), c("a b", "c"))
+})
+
+test_that("R15: a fixed list of categories typed string or integer is a warning", {
+  tables <- valid_survey()
+  n <- nrow(tables$participant_extra)
+  cycle <- function(x) rep(x, length.out = n)
+  tables$participant_extra$role <- cycle(c("member", " friend", "others"))
+  tables$participant_extra$mobility <- cycle(1:3)
+  tables$participant_extra$mask <- cycle(c("no", "partial", "yes"))
+  tables$participant_extra$medical_risk <- cycle(c("no", "partial", "yes"))
+  tables$participant_extra$chronic_status <- cycle(c(TRUE, FALSE))
+  tables$participant_extra$smoker <- cycle(c("yes", "no"))
+  tables$participant_extra$visits <- cycle(0:9)
+  tables$participant_extra$comment <- cycle(c("a", "b", "c"))
+  tables <- redocument(tables)
+  describe <- function(tables, variable, type, values) {
+    row <- tables$dictionary$variable == variable
+    tables$dictionary$type[row] <- type
+    tables$dictionary$values[row] <- values
+    tables
+  }
+  tables <- describe(tables, "role", "String",
+                     "\"member\", \" friend\", \"others\", NA")
+  tables <- describe(tables, "mobility", "Integer",
+                     "1 = none, 2 = some, 3 = severe")
+  tables <- describe(tables, "mask", "String", "Yes, No")
+  tables <- describe(tables, "smoker", "String", "Yes, No")
+  tables <- describe(tables, "medical_risk", "String", "Yes, No")
+  tables <- describe(tables, "chronic_status", "Boolean", "TRUE; FALSE")
+  tables <- describe(tables, "visits", "Integer", "0 = none, 9 = nine or more")
+  tables <- describe(tables, "comment", "String", "free text")
+
+  f <- as.data.frame(check_survey(tables))
+  types <- f[f$rule_id == "R15" & grepl("fixed list", f$message), ]
+  expect_equal(types$severity, "warning")
+  for (name in c("role", "mobility", "mask")) expect_match(types$message, name)
+  for (name in c("smoker", "visits", "comment")) {
+    expect_no_match(types$message, name)
+  }
+  yes_no <- f$message[f$rule_id == "R15" & grepl("yes/no variable", f$message)]
+  expect_match(yes_no, "`mask`, `smoker`")
+  # a variable the guideline gives as boolean gets that advice only
+  named <- f[f$rule_id == "R15" & grepl("gives as boolean", f$message), ]
+  expect_equal(named$severity, "warning")
+  expect_match(named$message, "`medical_risk`")
+  expect_no_match(named$message, "chronic_status")
+  expect_no_match(types$message, "medical_risk")
+  expect_no_match(yes_no, "medical_risk")
+})

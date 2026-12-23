@@ -43,9 +43,20 @@ Implements guideline version 2.0 (22 December 2026).
   other CSV files without a dictionary sheet, and missing statements on age
   intervals, categorical `hh_size` and `hh_id = part_id` (R15).
 * Warnings: dictionary layout, type words, variable order and extra spaces (R15).
+* Warning: a yes/no variable documented with the codes 0/1 in the dictionary,
+  also for extra columns not typed `boolean` (R15, variant `boolean_coding`).
+  The same holds for values given as yes/no (`Yes, No`, `y/n`).
+* Warning: a column of an extra file typed `string`, `integer` or `numeric`
+  whose `values` lists the categories in the data (a quoted or comma-separated
+  list, or `code = label`) should be a `code` (R15, variant `code_type`).
+* Warning: an extra column that the guideline appendix gives as boolean
+  (`is_facemask`, `medical_risk`, `cnt_shop`, ...) is documented with another
+  type (R15, variant `boolean_name`).
 
 ## Fixes
 
+* Codes separated by spaces only in `values` (`1 = a 2 = b`) are all read; R14
+  no longer reports the second and later codes as undocumented.
 * R19 compares `hh_size` with the number of individuals among the participants
   of a household, counted by `panel_id` where present and otherwise by
   `part_id`. Panel and multi-day surveys, with one `part_id` per wave or diary
@@ -60,6 +71,7 @@ Implements guideline version 2.0 (22 December 2026).
 * `write_survey()` and `use_template()` write an `.xlsx` dictionary, quote
   only where needed and explain the gender codes.
 * Messages say "dataset" and "row", not "record".
+* The RStudio example script runs the `socialmixr` smoke test, like the default.
 
 # contactdataformat 1.0.0 (development, never released)
 

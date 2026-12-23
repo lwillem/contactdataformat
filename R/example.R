@@ -133,6 +133,9 @@ example_dictionary <- function(tables) {
         specs[[i]]$description %||% paste("Survey-specific variable", columns[i])
       }, character(1)),
       type = vapply(seq_along(columns), function(i) {
+        if (is.null(specs[[i]]) && is.logical(tables[[id]][[i]])) {
+          return("boolean")
+        }
         dictionary_type(specs[[i]]$type)
       }, character(1)),
       values = ifelse(columns %in% names(codes), codes[columns], NA_character_),

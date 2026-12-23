@@ -50,7 +50,10 @@ dictionary) and at most one `.json`, because socialmixr reads the first
 `write_survey()` create a synthetic valid dataset.
 
 Every check of a folder also loads it with `socialmixr` and computes a contact
-matrix, when `socialmixr` is installed (rules R22 and R35).
+matrix, when `socialmixr` is installed (rules R22 and R35). `socialmixr` merges an
+extra CSV file only if it shares a column with the participant or contact table
+and the merge does not duplicate rows. A guideline file that cannot be merged is
+an error, another CSV file a note.
 
 ## Files in a dataset
 
@@ -64,7 +67,7 @@ One folder per dataset, with every file named `<NAMETAG>_<name>`, for example
 | `participant_extra.csv`, `contact_extra.csv`, `hh_extra.csv` | no |
 | `participant_location.csv` | no |
 
-`use_template()` writes an empty skeleton with these files.
+`use_template()` writes an empty skeleton with the required files.
 
 ## Reading the report
 
@@ -83,9 +86,10 @@ either it is `PASS`. Findings give counts and row numbers.
 By default the rules for a **new submission** apply: every "must" of the
 guideline is an error. For a dataset that was **published before** version 2.0,
 use `existing = TRUE` (also in `run_check()`). An error then remains only where
-the data cannot be read or linked (missing participant or contact file, missing
-or duplicated keys, broken links). Every other error is a warning. The
-list is the `existing_datasets` block of the schema.
+the data cannot be read, linked or loaded (missing participant or contact file,
+missing or duplicated keys, broken links, a file that `socialmixr` cannot load or
+merge). Every other error is a warning. The list is the `existing_datasets` block
+of the schema.
 
 ## Writing the CSV files
 
@@ -99,7 +103,7 @@ structure of that list.
 
 | Class | Meaning | Examples |
 |---|---|---|
-| A | automatic, schema driven | file names, columns, types (booleans are `TRUE`/`FALSE` only, `0/1` is an error), allowed values (`country` is required and never `NA`; text for several countries or a region is a warning), age encoding (0-120), quoting, booleans, dates and ages in extra columns, codes and statements the dictionary must give, location logic, survey-day dates, key uniqueness, privacy scan, socialmixr smoke test and merge simulation |
+| A | automatic, schema driven | file names, columns, types (booleans are `TRUE`/`FALSE` only, `0/1` is an error), allowed values (`country` is required and never `NA`; text for several countries or a region is a warning), age encoding (0-120), quoting, booleans, dates and ages in extra columns, codes and statements the dictionary must give, yes/no variables documented as 0/1 or yes/no, categories not typed `code`, location logic, survey-day dates, key uniqueness, privacy scan, socialmixr smoke test and merge simulation |
 | X | automatic, cross-table | extra files vs common files, foreign keys, dictionary coverage, household size, panel ids (one individual per `panel_id`: same gender, plausible exact age), common-file variables in extra files, other CSV files that socialmixr would merge |
 | H | heuristic, mostly warnings | contact counts, share of missing ages and of missing survey dates, implausible household size (above 20), columns that are entirely `NA`, personal-identifier column names (e-mail, phone, names) |
 | H | plausibility of values, warnings | survey dates in the future or very old, `dayofweek` and `holiday` filled when the date is known, work contacts of young children, identical contact diaries |

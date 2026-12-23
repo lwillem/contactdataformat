@@ -420,6 +420,13 @@ parse_codes <- function(values) {
     return(character())
   }
   pieces <- trimws(strsplit(values, "[;|\n]+")[[1]])
+  # numbered codes separated by spaces only ("1 = a 2 = b"); a time such as
+  # "12:00" in a label is not a code
+  pieces <- unlist(lapply(pieces, function(piece) {
+    if (!grepl("^[\"']?-?[0-9]+[\"']?\\s*[=:]", piece)) return(piece)
+    strsplit(piece, ",?\\s+(?=[\"']?-?[0-9]+[\"']?\\s*[=:](?![0-9]))",
+             perl = TRUE)[[1]]
+  }))
   codes <- character()
   for (piece in pieces) {
     if (lengths(regmatches(piece, gregexpr("[=:]", piece))) > 1) {

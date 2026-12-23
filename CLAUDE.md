@@ -8,11 +8,12 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 **Working here means updating the checker code in this repository, and nothing else.** Do not change any file outside it: not `main.tex` or other guideline documents, not datasets, not data-cleaning scripts, not other repositories. Reading them is fine. Put output of test runs in the session's temporary folder. When something outside needs a change (guideline wording, a dataset fix), describe it in the chat or in the plan and leave it to the user.
 
 ## Start here
+- Where it stands (23 December 2026): 2.0.0 is on `main` (pull requests up to 6), not released. Next: rule catalogue vignette, then release.
 - State, open decisions and next steps (guideline 2.0): `dev/PLAN_checker_261222.docx` (source: `dev/PLAN_checker_261222.md`, git-ignored), then `NEWS.md`.
 - Rule table, appendix and wording of every rule are in `main.tex`; the checker and the text must stay aligned (thresholds, messages, `guideline_ref` pointing to `main.tex` sections).
 
 ## Layout
-- `R/rules_files.R`, `rules_record.R`, `rules_values.R`, `rules_cross.R`, `rules_heuristic.R`, `rules_content.R`, `rules_zenodo.R`: one file per rule family (content rules R46-R48 check plausibility of values, on common-file columns only). `rules_dictionary.R` holds the dictionary and extra-column helpers (R08, R14, R15), `smoke.R` the `socialmixr` rules R22 and R35.
+- `R/rules_files.R`, `rules_record.R`, `rules_values.R`, `rules_cross.R`, `rules_heuristic.R`, `rules_content.R`, `rules_zenodo.R`: one file per rule family (content rules R46-R48 check plausibility of values, on common-file columns only). `rules_dictionary.R` holds the dictionary and extra-column helpers (R08, R14, R15, including the type warnings on `values`), `smoke.R` the `socialmixr` rules R22 and R35.
 - `R/schema.R` loads the schema, `read.R` reads files and dictionaries, `check.R` runs the rules, `report.R` and `run_check.R` write reports, `example.R` builds the synthetic example dataset, `utils.R` holds shared helpers.
 - `tests/testthat/`: tests use synthetic fixtures only (`helper-fixtures.R`, `fixtures/`). `dev/` (git-ignored) is an archive of old data-cleaning scripts, runners and runs: apart from the current plan, do not use it and add nothing to it, unless the user points to a folder there (e.g. a local dataset to check: read it, print counts only). Real datasets may be read for testing; reports from such runs go to the session's temporary folder.
 
@@ -25,7 +26,8 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 - Messages never quote identifier or geography values (schema types with `sensitive: true`); for extra columns they give counts only.
 - A yes/no variable documented with codes 0/1 is a warning (R15 `boolean_coding`): codes exactly 0 and 1, and a boolean type or yes/no-like labels. Values given as `Yes, No`, `y/n` or `t/f` get the same warning.
 - An extra column typed `string`, `integer` or `numeric` whose `values` lists most of the categories in the data is a warning to use `code` (R15 `code_type`); numbers need `code = label`.
-- Extra columns the guideline appendix gives as boolean (`boolean_columns` in the schema, e.g. `is_facemask`) are asked to be `boolean` (R15 `boolean_name`, warning), not `code`.
+- Extra columns the guideline appendix gives as boolean (`boolean_columns` in the schema, e.g. `is_facemask`) are asked to be `boolean` (R15 `boolean_name`, warning), not `code`. The list follows the appendix of `main.tex`.
+- These type warnings read `values`: a column with an empty cell, or with labels spelled differently from the data, is not flagged.
 - The `socialmixr` smoke test is on by default (`smoke_test = TRUE`). A guideline file that cannot be merged is an error, another CSV file a note. Text from other packages goes through `hide_sensitive_values()`.
 - No rule is stricter than the text: identifier column names (R26), a `restricted` file (R27) and other table names (R01) are warnings.
 
@@ -36,6 +38,7 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 
 ## Workflow
 - Smoke tests: the `socialmixr` tests on synthetic data also run on CI; the version and download tests (`test-smoke.R`) are local only. The download test needs `CONTACTDATAFORMAT_SMOKE_DOI` and the user's go-ahead for the download.
+- After a rule change, count what it does on the test datasets: run a copy of `../contact_data_guidelines/test/regression.R` that writes to the session's temporary folder, and print counts only.
 - Before committing: `devtools::test()` (last known: 692 expectations pass, 2 skips: `CONTACTDATAFORMAT_FLANDERS_DIR` and `CONTACTDATAFORMAT_SMOKE_DOI` are not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
 - Real data never goes in this repo; local data paths stay outside the package. Messages hold counts and row numbers, never identifiers or geography values.
 - Do not commit or push unless the user asks. On `main`, branch first; merge through a pull request.

@@ -50,7 +50,10 @@ dictionary) and at most one `.json`, because socialmixr reads the first
 `write_survey()` create a synthetic valid dataset.
 
 Every check of a folder also loads it with `socialmixr` and computes a contact
-matrix, when `socialmixr` is installed (rules R22 and R35).
+matrix, when `socialmixr` is installed (rules R22 and R35). `socialmixr` merges an
+extra CSV file only if it shares a column with the participant or contact table
+and the merge does not duplicate rows. A guideline file that cannot be merged is
+an error, another CSV file a note.
 
 ## Files in a dataset
 
@@ -64,7 +67,7 @@ One folder per dataset, with every file named `<NAMETAG>_<name>`, for example
 | `participant_extra.csv`, `contact_extra.csv`, `hh_extra.csv` | no |
 | `participant_location.csv` | no |
 
-`use_template()` writes an empty skeleton with these files.
+`use_template()` writes an empty skeleton with the required files.
 
 ## Reading the report
 
@@ -83,9 +86,10 @@ either it is `PASS`. Findings give counts and row numbers.
 By default the rules for a **new submission** apply: every "must" of the
 guideline is an error. For a dataset that was **published before** version 2.0,
 use `existing = TRUE` (also in `run_check()`). An error then remains only where
-the data cannot be read or linked (missing participant or contact file, missing
-or duplicated keys, broken links). Every other error is a warning. The
-list is the `existing_datasets` block of the schema.
+the data cannot be read, linked or loaded (missing participant or contact file,
+missing or duplicated keys, broken links, a file that `socialmixr` cannot load or
+merge). Every other error is a warning. The list is the `existing_datasets` block
+of the schema.
 
 ## Writing the CSV files
 

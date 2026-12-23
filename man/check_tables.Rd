@@ -47,7 +47,8 @@ A \code{socrates_report} object.
 \description{
 In-memory variant of \code{\link[=check_contact_data]{check_contact_data()}} for scripts and tests. File
 level rules (file names, encoding, delimiter) do not apply; all other rules
-run on the supplied tables.
+run on the supplied tables. The socialmixr smoke test needs files on disk, so
+it is not run.
 }
 \examples{
 tables <- example_survey()

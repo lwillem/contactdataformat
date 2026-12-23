@@ -6,7 +6,7 @@
 \alias{contactdataformat-package}
 \title{contactdataformat: Check Social Contact Survey Data Against the SOCRATES Format}
 \description{
-Validates whether a social contact survey dataset follows the SOCRATES data-formatting guidelines (the file layout used by the 'socialmixr' package and the SOCRATES tools). A versioned schema is the single source of truth for file names, columns, types, allowed values and keys. 'check_contact_data()' runs automatic, cross-table and heuristic rules, lists the items that need human judgement, and returns a structured report that can be written to Markdown, CSV or JSON.
+Validates whether a social contact survey dataset follows the SOCRATES data-formatting guidelines (the file layout used by the 'socialmixr' package and the SOCRATES tools). A versioned schema is the single source of truth for file names, columns, types, allowed values and keys. 'check_contact_data()' runs automatic, cross-table and heuristic rules, loads the data with 'socialmixr' when that package is installed, lists the items that need human judgement, and returns a structured report that can be written to Markdown, CSV or JSON.
 }
 \seealso{
 Useful links:

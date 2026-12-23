@@ -60,6 +60,7 @@ Implements guideline version 2.0 (22 December 2026).
 * `write_survey()` and `use_template()` write an `.xlsx` dictionary, quote
   only where needed and explain the gender codes.
 * Messages say "dataset" and "row", not "record".
+* The RStudio example script runs the `socialmixr` smoke test, like the default.
 
 # contactdataformat 1.0.0 (development, never released)
 

@@ -36,7 +36,7 @@ reasons (required). Waived findings stay in the report with severity
 
 \item{existing}{If \code{TRUE}, apply the softer rules for a dataset that was
 published before this guideline version: an error remains only where the
-data cannot be read or linked. New submissions are
+data cannot be read, linked or loaded by socialmixr. New submissions are
 checked with \code{FALSE} (the default).}
 
 \item{smoke_test}{If \code{TRUE} (default), also load the files with

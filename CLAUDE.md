@@ -23,19 +23,20 @@ This repository is **public**. Keep this file, code, tests and commit messages f
 - Ages 0-120. Booleans TRUE/FALSE only; dates YYYYMMDD; fields quoted only when needed; `country` never NA; `dayofweek` 0 = Sunday. `hh_size` is a count, `5+` or `nursing home`.
 - Dictionary: sheet per file, header `variable | description | type | values`, types `integer, numeric, string, boolean, code`.
 - Messages never quote identifier or geography values (schema types with `sensitive: true`); for extra columns they give counts only.
-- A yes/no variable documented with codes 0/1 is a warning (R15 `boolean_coding`): codes exactly 0 and 1, and a boolean type or yes/no-like labels.
+- A yes/no variable documented with codes 0/1 is a warning (R15 `boolean_coding`): codes exactly 0 and 1, and a boolean type or yes/no-like labels. Values given as `Yes, No`, `y/n` or `t/f` get the same warning.
+- An extra column typed `string`, `integer` or `numeric` whose `values` lists most of the categories in the data is a warning to use `code` (R15 `code_type`); numbers need `code = label`.
+- Extra columns the guideline appendix gives as boolean (`boolean_columns` in the schema, e.g. `is_facemask`) are asked to be `boolean` (R15 `boolean_name`, warning), not `code`.
 - The `socialmixr` smoke test is on by default (`smoke_test = TRUE`). A guideline file that cannot be merged is an error, another CSV file a note. Text from other packages goes through `hide_sensitive_values()`.
 - No rule is stricter than the text: identifier column names (R26), a `restricted` file (R27) and other table names (R01) are warnings.
 
 ## Open and not built
-- Bug: `parse_codes()` reads only the first code of space-separated `values` (`1 = a 2 = b`), so R14 on common-file columns can report a false error.
 - Rule catalogue vignette, with the rule table generated from the schema in this repository (`misc.tex` is out of date and stays untouched).
 - Not decided: reserved names for derived contact counts (`n_contacts`, `n_contacts_<location>`), see the plan.
 - Not run: live `check_zenodo_record()` call, and the download test in `test-smoke.R`.
 
 ## Workflow
 - Smoke tests: the `socialmixr` tests on synthetic data also run on CI; the version and download tests (`test-smoke.R`) are local only. The download test needs `CONTACTDATAFORMAT_SMOKE_DOI` and the user's go-ahead for the download.
-- Before committing: `devtools::test()` (last known: 669 expectations pass, 2 skips: `CONTACTDATAFORMAT_FLANDERS_DIR` and `CONTACTDATAFORMAT_SMOKE_DOI` are not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
+- Before committing: `devtools::test()` (last known: 692 expectations pass, 2 skips: `CONTACTDATAFORMAT_FLANDERS_DIR` and `CONTACTDATAFORMAT_SMOKE_DOI` are not set; verify), `devtools::document()`, `lintr::lint_package()`; `devtools::check()` before a release. Add a `NEWS.md` entry for every user-visible change and a test for every new rule or fix.
 - Real data never goes in this repo; local data paths stay outside the package. Messages hold counts and row numbers, never identifiers or geography values.
 - Do not commit or push unless the user asks. On `main`, branch first; merge through a pull request.
 - CI (`R-CMD-check`, `lint`) runs on pull requests into `main` and on `main`. Lint the way CI does, with the package installed: `R CMD INSTALL --library=<temp> .`, then `lintr::lint_package()` with that library first in `.libPaths()`; `load_all()` alone hides findings.

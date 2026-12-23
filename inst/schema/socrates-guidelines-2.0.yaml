@@ -191,6 +191,10 @@ files:
     common: participant_common
     required: false
     description: "Survey-specific participant variables (panel_id goes here)"
+    # columns the guideline appendix gives as boolean, with the names "seen as"
+    # in existing datasets (R15 variant boolean_name)
+    boolean_columns: [include_all_contacts, work_contacts, medical_risk,
+      chronic_status]
 
   contact_common:
     suffix: "contact_common.csv"
@@ -318,6 +322,14 @@ files:
     common: contact_common
     required: false
     description: "Survey-specific contact variables"
+    # columns the guideline appendix gives as boolean, with the names "seen as"
+    # in existing datasets (R15 variant boolean_name)
+    boolean_columns: [cnt_prec_mask, is_facemask, cnt_prec_distance,
+      cnt_prec_1_and_half_m_plus, cnt_imputed, is_imputed,
+      cnt_individually_reported, individually_reported, cnt_supermarket,
+      cnt_shop, cnt_worship, cnt_other_house, cnt_outside_other,
+      cnt_kindergarten, cnt_public_market, cnt_sport, cnt_bar_rest,
+      cnt_health_facility]
 
   hh_common:
     suffix: "hh_common.csv"
@@ -363,6 +375,10 @@ files:
     common: hh_common
     required: false
     description: "Survey-specific household variables"
+    # columns the guideline appendix gives as boolean, with the names "seen as"
+    # in existing datasets (R15 variant boolean_name)
+    boolean_columns: [hh_electricity, hh_radio, hh_television, hh_refrigerator,
+      hh_access_to_water, hh_shared_toilet]
 
   sday:
     suffix: "sday.csv"
@@ -766,7 +782,7 @@ rules:
   - id: R15
     class: X
     severity: error
-    severities: {phantom: warning, type: warning, layout: warning, type_word: warning, order: warning, spacing: warning, boolean_coding: warning, skipped: note}
+    severities: {phantom: warning, type: warning, layout: warning, type_word: warning, order: warning, spacing: warning, boolean_coding: warning, code_type: warning, boolean_name: warning, skipped: note}
     title: "Dictionary: every column of every file, layout, order, types and required statements"
     ref: "main.tex sec. 3.5"
   - id: R16

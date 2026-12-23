@@ -38,7 +38,7 @@ report_write(report, "report.md")   # or .csv / .json
 list_rules()                 # rule catalogue (classes A, X, H, M)
 open_decisions("open")       # guideline choices that are still open
 check_contact_data(path, waive = c(R21 = "group contacts are documented"))   # waive a rule, with a reason
-check_contact_data(path, smoke_test = TRUE)   # also load with socialmixr
+check_contact_data(path, smoke_test = FALSE)  # do not load with socialmixr (on by default)
 check_contact_data(path, existing = TRUE)     # softer rules, see below
 ```
 
@@ -48,6 +48,9 @@ study metadata file (the study information is in the Zenodo record and the
 dictionary) and at most one `.json`, because socialmixr reads the first
 `.json` file of a dataset as its citation; `example_survey()` and
 `write_survey()` create a synthetic valid dataset.
+
+Every check of a folder also loads it with `socialmixr` and computes a contact
+matrix, when `socialmixr` is installed (rules R22 and R35).
 
 ## Files in a dataset
 
@@ -122,6 +125,18 @@ relevant tests are skipped when it is unset):
 
 ```sh
 CONTACTDATAFORMAT_FLANDERS_DIR=/path/to/export Rscript -e 'devtools::test()'
+```
+
+## Smoke tests
+
+The tests that load synthetic data with `socialmixr` run with
+`devtools::test()` and on GitHub. Two further tests run on your own machine
+only, because they depend on CRAN and Zenodo. One fails when `socialmixr` or
+`contactsurveys` is older than the CRAN release. The other downloads a published
+survey with `contactsurveys` and checks it, and runs only on request:
+
+```sh
+CONTACTDATAFORMAT_SMOKE_DOI=10.5281/zenodo.3874557 Rscript -e 'devtools::test(filter = "smoke")'
 ```
 
 ## Versioning

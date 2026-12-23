@@ -887,7 +887,7 @@ rules:
   - id: R35
     class: A
     severity: error
-    severities: {skipped: note, dictionary_csv: note}
+    severities: {skipped: note, dictionary_csv: note, other_file: note}
     title: "Merge simulation: socialmixr load keeps row counts, no merge warnings"
     ref: "main.tex sec. 4"
   - id: R36

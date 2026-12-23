@@ -76,6 +76,33 @@ found_values <- function(schema, spec, x) {
   paste0(", found ", show_values(x))
 }
 
+# Text written by another package (socialmixr) can quote data: replace every
+# value of a `sensitive` column, keeping file and column names
+hide_sensitive_values <- function(text, ctx) {
+  values <- unlist(lapply(names(ctx$tables), function(id) {
+    columns <- ctx$schema$files[[id]]$columns
+    types <- ctx$schema$types
+    secret <- Filter(function(n) isTRUE(types[[columns[[n]]$type]]$sensitive),
+                     names(columns))
+    secret <- union(secret, c("part_id", "hh_id", "cnt_id", "panel_id"))
+    unlist(ctx$tables[[id]][intersect(secret, names(ctx$tables[[id]]))])
+  }))
+  keep <- c(basename(list.files(ctx$path)),
+            unlist(lapply(ctx$tables, names)))
+  values <- setdiff(unique(as.character(values[!is.na(values)])), keep)
+  # words of the message, and longer values that contain spaces
+  words <- unlist(regmatches(text, gregexpr("[[:alnum:]_.-]+", text)))
+  words <- unique(sub("[.-]+$", "", words))
+  found <- c(intersect(words, values),
+             values[grepl(" ", values, fixed = TRUE)])
+  for (value in found[order(-nchar(found))]) {
+    escaped <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", value)
+    text <- gsub(paste0("(?<![[:alnum:]_])", escaped, "(?![[:alnum:]_])"),
+                 "<value>", text, perl = TRUE)
+  }
+  text
+}
+
 # data.table quotes rows of the file in its messages (`<<...>>`): remove them
 hide_row_content <- function(x) {
   gsub("(?s)<<.*>>", "<<row content not shown>>", x, perl = TRUE)

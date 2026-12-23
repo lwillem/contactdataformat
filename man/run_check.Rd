@@ -11,7 +11,7 @@ run_check(
   write = TRUE,
   single = NULL,
   show = c("summary", "errors", "all"),
-  smoke_test = FALSE,
+  smoke_test = TRUE,
   ...
 )
 }
@@ -36,8 +36,8 @@ sub-folder per dataset. Detected when \code{NULL} (see Details).}
 table), \code{"errors"} (also the errors and warnings of each dataset) or
 \code{"all"} (the full report of each dataset).}
 
-\item{smoke_test}{If \code{TRUE}, also load each dataset with socialmixr (rule
-R22; slower). Needs the suggested package socialmixr.}
+\item{smoke_test}{If \code{TRUE} (default), also load each dataset with socialmixr
+(rules R22 and R35), see \code{\link[=check_contact_data]{check_contact_data()}}.}
 
 \item{...}{Further arguments for \code{\link[=check_contact_data]{check_contact_data()}}, such as \code{schema},
 \code{skip} or \code{waive}. A \code{nametag} can only be given for a single dataset.}

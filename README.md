@@ -103,7 +103,7 @@ structure of that list.
 
 | Class | Meaning | Examples |
 |---|---|---|
-| A | automatic, schema driven | file names, columns, types (booleans are `TRUE`/`FALSE` only, `0/1` is an error), allowed values (`country` is required and never `NA`; text for several countries or a region is a warning), age encoding (0-120), quoting, booleans, dates and ages in extra columns, codes and statements the dictionary must give, location logic, survey-day dates, key uniqueness, privacy scan, socialmixr smoke test and merge simulation |
+| A | automatic, schema driven | file names, columns, types (booleans are `TRUE`/`FALSE` only, `0/1` is an error), allowed values (`country` is required and never `NA`; text for several countries or a region is a warning), age encoding (0-120), quoting, booleans, dates and ages in extra columns, codes and statements the dictionary must give, yes/no variables documented as 0/1, location logic, survey-day dates, key uniqueness, privacy scan, socialmixr smoke test and merge simulation |
 | X | automatic, cross-table | extra files vs common files, foreign keys, dictionary coverage, household size, panel ids (one individual per `panel_id`: same gender, plausible exact age), common-file variables in extra files, other CSV files that socialmixr would merge |
 | H | heuristic, mostly warnings | contact counts, share of missing ages and of missing survey dates, implausible household size (above 20), columns that are entirely `NA`, personal-identifier column names (e-mail, phone, names) |
 | H | plausibility of values, warnings | survey dates in the future or very old, `dayofweek` and `holiday` filled when the date is known, work contacts of young children, identical contact diaries |

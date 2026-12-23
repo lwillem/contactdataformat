@@ -124,6 +124,67 @@ dictionary_text <- function(ctx) {
 
 # R15: order and spelling of the rows, types of the extra columns, other CSV
 # files of the dataset, and the statements the guideline asks for
+# TRUE when `values` documents a yes/no variable with the codes 0 and 1. With
+# `boolean` (dictionary type or schema type) any 0/1 coding counts, otherwise
+# the labels must be yes/no, true/false or "x" / "no x".
+boolean_coded_01 <- function(values, boolean = FALSE) {
+  if (is.na(values)) return(FALSE)
+  if (grepl("^\\s*(0\\s*[/,;|]\\s*1|1\\s*[/,;|]\\s*0)\\s*$", values)) {
+    return(TRUE)
+  }
+  # all numbered codes, also when written as "0: no 1: yes"
+  marks <- regmatches(values, gregexpr(
+    "(?<![[:alnum:]_.])-?[0-9]+(?=\\s*[=:])", values,
+    perl = TRUE, useBytes = TRUE
+  ))[[1]]
+  if (!setequal(marks, c("0", "1")) ||
+        !all(parse_codes(values) %in% c("0", "1"))) {
+    return(FALSE)
+  }
+  if (boolean) return(TRUE)
+  labels <- strsplit(values, "(?<![[:alnum:]])[01]\\s*[=:]", perl = TRUE,
+                     useBytes = TRUE)[[1]][-1]
+  if (length(labels) != 2) return(FALSE)
+  words <- lapply(labels, function(label) {
+    found <- strsplit(tolower(label), "[^a-z]+", useBytes = TRUE)[[1]]
+    found[nzchar(found)]
+  })
+  if (any(lengths(words) == 0)) return(FALSE)
+  first <- vapply(words, `[`, "", 1)
+  if (setequal(first, c("yes", "no")) || setequal(first, c("true", "false"))) {
+    return(TRUE)
+  }
+  negated <- first %in% c("no", "not", "non")
+  shared <- intersect(words[[1]], words[[2]])
+  sum(negated) == 1 && any(nchar(shared) >= 3)
+}
+
+boolean_coding_findings <- function(ctx, file) {
+  data <- ctx$dictionary$data
+  out <- list()
+  for (id in names(ctx$tables)) {
+    rows <- data[data$file == id & data$variable %in% names(ctx$tables[[id]]), ]
+    flagged <- vapply(seq_len(nrow(rows)), function(i) {
+      spec <- schema_column(ctx$schema, id, rows$variable[i])
+      boolean <- identical(spec$type, "boolean") ||
+        identical(tolower(trimws(rows$type[i])), "boolean")
+      boolean_coded_01(rows$values[i], boolean)
+    }, logical(1))
+    if (!any(flagged)) next
+    variables <- unique(rows$variable[flagged])
+    out[[length(out) + 1]] <- finding(
+      "R15", variant = "boolean_coding", file = file,
+      n_fail = length(variables),
+      message = paste0(
+        "Sheet `", id, "`: yes/no variable(s) documented with the codes 0/1: ",
+        collapse_names(variables), ". Booleans are `TRUE`/`FALSE`, in the ",
+        "data and in `values`."
+      )
+    )
+  }
+  out
+}
+
 dictionary_content_findings <- function(ctx, file) {
   data <- ctx$dictionary$data
   found <- new.env()
@@ -183,7 +244,8 @@ dictionary_content_findings <- function(ctx, file) {
       }
     }
   }
-  c(found$out, dictionary_statement_findings(ctx, file))
+  c(found$out, boolean_coding_findings(ctx, file),
+    dictionary_statement_findings(ctx, file))
 }
 
 dictionary_statement_findings <- function(ctx, file) {

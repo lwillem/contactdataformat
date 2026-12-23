@@ -318,3 +318,33 @@ test_that("a code with a non-ASCII character can be checked in a C locale", {
   expect_false(any(grepl("could not be evaluated",
                          as.data.frame(report)$message)))
 })
+
+test_that("R15: 0/1 codings of yes/no variables are recognised", {
+  yes <- c("0: no 1: yes", "1: yes 0: no", "1=yes (skin contact); 0=no.",
+           "1 = chronic condition, 0 = no chronic condition",
+           "1 = ili symtpoms, 0 = no ili symptoms",
+           "1 = telework; 0 = non-telework", "0/1", "1, 0", "0 = false; 1 = true")
+  no <- c("1 = male, 0 = female", "1 = urban; 0 = rural",
+          "0:once 1: more than once", "1 = onsite; 0 = offsite",
+          "1 = sportsbar; 0 = others", "0 = no\n1 = partly\n2 = fully",
+          "TRUE = yes; FALSE = no", "integer", NA)
+  expect_true(all(vapply(yes, boolean_coded_01, TRUE)))
+  expect_false(any(vapply(no, boolean_coded_01, TRUE)))
+  # a boolean variable: any 0/1 coding counts
+  expect_true(boolean_coded_01("0 = regular day; 1 = holiday", boolean = TRUE))
+})
+
+test_that("R15: a yes/no variable documented as 0/1 is a warning", {
+  tables <- valid_survey()
+  n <- nrow(tables$participant_extra)
+  tables$participant_extra$smoker <- rep(c(TRUE, FALSE), length.out = n)
+  tables <- redocument(tables)
+  row <- tables$dictionary$variable == "smoker"
+  tables$dictionary$type[row] <- "code"
+  tables$dictionary$values[row] <- "0: no 1: yes"
+  report <- check_survey(tables)
+  f <- as.data.frame(report)
+  f <- f[f$rule_id == "R15" & grepl("codes 0/1", f$message), ]
+  expect_equal(f$severity, "warning")
+  expect_match(f$message, "smoker")
+})

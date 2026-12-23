@@ -766,7 +766,7 @@ rules:
   - id: R15
     class: X
     severity: error
-    severities: {phantom: warning, type: warning, layout: warning, type_word: warning, order: warning, spacing: warning, skipped: note}
+    severities: {phantom: warning, type: warning, layout: warning, type_word: warning, order: warning, spacing: warning, boolean_coding: warning, skipped: note}
     title: "Dictionary: every column of every file, layout, order, types and required statements"
     ref: "main.tex sec. 3.5"
   - id: R16

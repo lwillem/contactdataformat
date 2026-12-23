@@ -43,6 +43,8 @@ Implements guideline version 2.0 (22 December 2026).
   other CSV files without a dictionary sheet, and missing statements on age
   intervals, categorical `hh_size` and `hh_id = part_id` (R15).
 * Warnings: dictionary layout, type words, variable order and extra spaces (R15).
+* Warning: a yes/no variable documented with the codes 0/1 in the dictionary,
+  also for extra columns not typed `boolean` (R15, variant `boolean_coding`).
 
 ## Fixes
 

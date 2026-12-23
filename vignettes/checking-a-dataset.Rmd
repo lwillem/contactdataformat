@@ -114,7 +114,10 @@ file.edit(system.file("examples", "run_check_example.R",
 Yes/no variables (locations, `phys_contact`, `holiday`, ...) are written as
 `TRUE` or `FALSE`, and nothing else. The legacy `0`/`1` coding of older datasets
 (POLYMOD, CoMix, Zenodo v1.2) and text codes such as `Y`/`N` or `yes`/`no` are
-errors (rule R08), because filters would silently match nothing.
+errors (rule R08), because filters would silently match nothing. A dictionary
+that documents a yes/no variable with the codes 0 and 1, such as `0: no 1: yes`,
+gives a warning (rule R15), also for an extra column that is not typed
+`boolean`. Categories such as `0 = female; 1 = male` are not flagged.
 
 ```{r boolean}
 legacy <- example_survey()

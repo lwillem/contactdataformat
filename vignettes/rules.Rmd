@@ -1,0 +1,98 @@
+---
+title: "Rule catalogue"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{Rule catalogue}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+library(contactdataformat)
+
+schema <- read_schema("latest")
+rules <- list_rules(schema)
+catalogue <- contactdataformat:::rule_catalogue(schema)
+
+# `<...>` outside code would be read as an HTML tag
+escape <- function(x) gsub("<", "&lt;", x, fixed = TRUE)
+```
+
+Every rule of the checker for guideline version `r schema$guideline_version`
+(`r schema$status`): what it checks and how to fix a finding. This page is built
+from the schema that the checker reads. To run a check and read its report, see
+`vignette("checking-a-dataset", package = "contactdataformat")`.
+
+## How to read this page
+
+A finding in a report has a rule id, such as `R05`. A rule can report several
+kinds of findings, listed below under the rule with a short name (`missing_key`,
+`alias`, ...). The report does not show that name; find the entry that matches
+the message.
+
+Each entry gives the severity for a new submission and, when it differs, for an
+existing dataset (`existing = TRUE`):
+
+| Severity | Meaning |
+|---|---|
+| error | breaks a "must" or a required format of the guideline; fix it |
+| warning | a recommendation, the dictionary layout, a privacy risk or an unlikely value |
+| note | information only |
+| manual | to be judged by a person |
+
+The class of a rule says how it works: `A` automatic (driven by the schema),
+`X` across tables, `H` heuristic, `M` manual.
+
+When a rule does not apply to your survey, waive it with a reason:
+`check_contact_data(path, waive = c(R21 = "group contacts are documented"))`.
+A message "The rule could not be evaluated" means that the checker itself failed
+on your files; please
+[report it](https://github.com/lwillem/contactdataformat/issues).
+
+## Overview
+
+```{r overview, echo = FALSE}
+knitr::kable(
+  data.frame(
+    Rule = rules$rule_id, Class = rules$class,
+    Title = paste0(escape(rules$title),
+                   ifelse(rules$implemented, "", " (not implemented)"))
+  )
+)
+```
+
+```{r rules, echo = FALSE, results = "asis"}
+for (i in seq_len(nrow(rules))) {
+  rule <- rules[i, ]
+  cat("\n\n## ", rule$rule_id, "\n\n", sep = "")
+  cat("**", escape(rule$title), "**\n\n", sep = "")
+  cat("Class ", rule$class, "; guideline: ", rule$guideline_ref, ".\n", sep = "")
+  entries <- catalogue[catalogue$rule_id == rule$rule_id, ]
+  for (j in seq_len(nrow(entries))) {
+    entry <- entries[j, ]
+    name <- if (entry$variant == "default") "" else paste0(" `", entry$variant, "`")
+    existing <- if (entry$existing == entry$severity) {
+      ""
+    } else {
+      paste0(" (existing dataset: ", entry$existing, ")")
+    }
+    cat("\n\n*", entry$severity, "*", existing, name, "\n\n", sep = "")
+    cat("- Checked: ", entry$check, "\n", sep = "")
+    cat("- Fix: ", entry$fix, "\n", sep = "")
+  }
+}
+```
+
+## Manual checklist
+
+The items of rule `R25`. Some appear only when the dataset has the column they
+are about.
+
+```{r manual, echo = FALSE, results = "asis"}
+for (item in schema$manual_items) {
+  cat("- **", item$title, "**: ", item$prompt, "\n", sep = "")
+}
+```

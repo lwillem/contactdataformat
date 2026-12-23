@@ -143,6 +143,8 @@ check_contact_data(bad, existing = TRUE, quiet = TRUE)$counts[c("error", "warnin
 
 `list_rules()` is the rule catalogue. Classes: `A` automatic (schema driven),
 `X` cross-table, `H` heuristic (reported as warnings), `M` manual.
+What each rule checks and how to fix a finding is in
+`vignette("rules", package = "contactdataformat")`.
 
 ```{r rules}
 head(list_rules(), 8)
